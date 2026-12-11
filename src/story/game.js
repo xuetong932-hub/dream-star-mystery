@@ -1620,6 +1620,16 @@ function endCase() {
   localStorage.removeItem(keyOf(S)); S = null; hooks.active = false; refreshHud();
   if (quick) quickOutro(); else showTitle();
 }
+// A quick run never tells you whether you were right: no ending film, no ending card, no case
+// summary (all of them give the truth away). The answer is kept for the full game.
+function quickVerdict(picks) {
+  play('gavel', { vol: 0.8 });
+  card({ kicker: T('⚡ 快速体验 · 指认', '⚡ Quick play · Your accusation'), title: T('你的答案，先封存起来', 'Your answer is sealed — for now'),
+    body: [T(`你指认了${picks.map(endName).join('、') || '——'}。`, `You named ${picks.map(endName).join(', ') || 'no one'}.`),
+      T('冰川上一片安静。没有人点头，也没有人反驳。', 'The ice falls silent. No one nods, and no one argues.'),
+      T('你说对了吗？凶手到底是谁、为什么动手——这艘船不会在这里告诉你。', 'Were you right? Who really did it, and why — the ship won\'t tell you here.')],
+    button: T('继续', 'Continue') }, endCase);
+}
 function quickOutro() {
   card({ kicker: T('⚡ 快速体验结束', '⚡ End of quick play'), title: T('你只看到了游客眼里的真相', 'You only saw the truth through a passenger\'s eyes'),
     body: [T('这艘船上的每个人都有自己的秘密。换一个身份登船，同一个夜晚会变成完全不同的故事——', 'Everyone on this ship has a secret. Board as someone else and the same night becomes a completely different story —'),
@@ -1810,6 +1820,7 @@ const caseTwoPanel = (c) => (c.short ? [{ id: 'case2', note: true, kicker: T('�
 
 function evaluate(case1, case2) {
   S.accused = { c1: [...case1], c2: case2 };
+  if (S.quick) { quickVerdict(case1); return; }
   const set = new Set(case1);
   const c1ok = set.size === 1 && set.has(MASTERMIND);   // case one: the mastermind, alone
   const own = OWN_CASE[S.prof];
@@ -1837,10 +1848,7 @@ function evaluate(case1, case2) {
   const poirot = set.size === 1 && set.has(INTRUDER) && case2 === 'npc_captain';
   const kind = law ? 'law' : poirot ? 'poirot' : 'fail';
   S.ending = kind; save();
-  const E0 = ENDINGS[kind];
-  // a quick run only asks case one, so the opening line must not say you named the captain
-  const QUICK_FIRST = { law: T('你指认了主谋阿哲。', 'You named Zhe as the mastermind.'), poirot: T('你没有交出那五个人，对外宣称：「船东死于一名潜入者之手，凶手已跳海逃走。」', 'You hand over none of the five, and announce: "The owner was killed by an intruder, who has since jumped overboard."') };
-  const E = S.quick && QUICK_FIRST[kind] ? { ...E0, text: [QUICK_FIRST[kind], ...E0.text.slice(1)] } : E0;
+  const E = ENDINGS[kind];
   const c2 = caseTwoEnding(0, kind, case1, case2, c1ok);
   const extra = kind === 'fail' ? [...(c1ok || poirot ? [] : [C1_WRONG([...case1])]), c2.card] : [c2.card];
   // the solved film already shows the captain's confession (sv3); the lost one gets a case-two panel
