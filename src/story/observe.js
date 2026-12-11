@@ -155,7 +155,9 @@ export const OBSERVE_CSS = `
 .obs-q button.ok{background:#2f4a26;border-color:#9fd08a}
 .obs-q button.no{background:#4a2222;border-color:#c46d6d;opacity:.8}
 .obs-res{margin-top:10px;font-size:16px;line-height:1.6;animation:obsIn .35s ease-out}
-.obs-go{margin-top:14px}
+.obs-go{margin-top:14px;position:sticky;bottom:8px;z-index:2;box-shadow:0 6px 18px rgba(0,0,0,.6)}
+.obs-notes.fold .obs-note{font-size:0;line-height:0;padding:7px 14px;margin:0 0 6px;animation:none}
+.obs-notes.fold .obs-note b{font-size:15px;line-height:1.4}
 .obs-skip{position:absolute;top:16px;right:20px;background:none;border:1px solid rgba(255,255,255,.3);color:#ddd;padding:6px 14px;border-radius:4px;cursor:pointer;font:inherit}
 @media (max-width:760px){.obs{flex-direction:column;gap:10px}.obs-pic{height:46vh}.obs-side{width:90vw;max-height:calc(54vh - 20px)}}
 `;

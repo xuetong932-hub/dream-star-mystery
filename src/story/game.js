@@ -1436,6 +1436,7 @@ function observe(key) {
         const b = el('button', '', t);
         b.onclick = () => {
           q.querySelectorAll('button').forEach((x) => { x.disabled = true; });
+          notes.classList.add('fold');   // the three notes shrink to their titles so the answer and the button fit without scrolling
           const ok = i === o.right;
           b.classList.add(ok ? 'ok' : 'no'); if (!ok) q.querySelectorAll('button')[o.right].classList.add('ok');
           if (ok) { play('trust', { vol: 0.7 }); S.trust ||= {}; S.trust[key] = trustOf(key) + 1; } else play('wrong', { vol: 0.5 });
