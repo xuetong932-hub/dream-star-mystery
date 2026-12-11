@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>梦幻闯关 · 无尽海洋航线</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #0b2a4a; font-family: "PingFang SC", "Microsoft YaHei", sans-serif; }
+    #app canvas { display: block; }
+    .hud { position: fixed; pointer-events: none; color: #fff; text-shadow: 0 2px 6px rgba(0, 40, 80, .55); }
+    #title { top: 18px; left: 22px; }
+    #title h1 { margin: 0; font-size: 24px; letter-spacing: 2px; }
+    #title p { margin: 4px 0 0; font-size: 13px; opacity: .85; }
+    #zone { top: 18px; left: 50%; transform: translateX(-50%); font-size: 26px; font-weight: 700; letter-spacing: 4px;
+      padding: 6px 22px; border-radius: 999px; background: rgba(10, 70, 130, .35); backdrop-filter: blur(4px); }
+    #zone.pop { animation: pop .6s ease-out; }
+    @keyframes pop { 0% { transform: translateX(-50%) scale(.6); opacity: 0; } 100% { transform: translateX(-50%) scale(1); opacity: 1; } }
+    #status { top: 18px; right: 22px; text-align: right; font-size: 15px; line-height: 1.8; }
+    #status span { display: inline-block; padding: 2px 12px; border-radius: 999px; background: rgba(10, 70, 130, .35); backdrop-filter: blur(4px); }
+    #alert { top: 82px; left: 50%; transform: translateX(-50%) translateY(-10px); font-size: 20px; font-weight: 600; padding: 8px 20px;
+      border-radius: 12px; background: rgba(255, 140, 40, .85); opacity: 0; transition: opacity .35s, transform .35s; white-space: nowrap; }
+    #alert.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    #help { bottom: 20px; right: 22px; font-size: 13px; text-align: right; line-height: 1.8; opacity: .92; }
+    #help b { display: inline-block; min-width: 18px; padding: 0 6px; margin: 0 2px; border-radius: 4px; background: rgba(255, 255, 255, .25); text-align: center; }
+    #loading { top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 18px; }
+    #tip { top: 0; left: 0; font-size: 13px; padding: 4px 10px; border-radius: 8px; background: rgba(10, 50, 100, .75); opacity: 0; transition: opacity .2s; }
+    #tip.show { opacity: 1; }
+    body.inspecting #help, body.inspecting #zone, body.inspecting #alert, body.inspecting #status { opacity: 0; }
+    #inspect { top: 0; right: 0; bottom: 0; width: 300px; padding: 70px 22px 22px; box-sizing: border-box; pointer-events: auto;
+      background: linear-gradient(90deg, rgba(8, 30, 60, 0), rgba(8, 30, 60, .72) 22%); transform: translateX(110%); transition: transform .5s; text-align: right; }
+    #inspect.show { transform: none; }
+    #inspect h2 { margin: 0; font-size: 24px; letter-spacing: 2px; }
+    #inspect .en { font-size: 12px; letter-spacing: 3px; opacity: .7; margin-bottom: 14px; }
+    #inspect dl { display: grid; grid-template-columns: auto auto; gap: 4px 14px; justify-content: end; font-size: 13px; margin: 0 0 18px; }
+    #inspect dt { opacity: .7; } #inspect dd { margin: 0; font-weight: 600; text-align: left; }
+    #inspect .views { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    #inspect button { font: inherit; font-size: 14px; color: #fff; padding: 8px 0; border-radius: 10px; border: 1px solid rgba(255,255,255,.35);
+      background: rgba(255, 255, 255, .1); cursor: pointer; }
+    #inspect button:hover { background: rgba(255, 255, 255, .22); }
+    #inspect button.on { background: #f2b544; border-color: #f2b544; color: #2a1a00; }
+    #inspect .wide { grid-column: span 2; }
+    #inspect #exit-inspect { margin-top: 16px; width: 100%; background: rgba(255, 120, 60, .85); border: none; }
+    #inspect .hint { font-size: 12px; opacity: .7; margin-top: 12px; line-height: 1.6; }
+    #labels { inset: 0; overflow: hidden; display: none; }
+    #labels.show { display: block; }
+    .hot { position: absolute; left: 0; top: 0; pointer-events: auto; cursor: pointer; }
+    .hot i { position: absolute; left: -6px; top: -6px; width: 12px; height: 12px; border-radius: 50%; background: #f2b544; box-shadow: 0 0 0 4px rgba(242,181,68,.35); animation: pulse 1.6s infinite; }
+    .hot span { position: absolute; left: 20px; top: -30px; white-space: nowrap; font-size: 13px; padding: 3px 10px; border-radius: 8px;
+      background: rgba(10, 40, 80, .8); border-left: 2px solid #f2b544; }
+    .hot span::before { content: ''; position: absolute; left: -20px; top: 24px; width: 26px; height: 2px; background: #f2b544; transform: rotate(-50deg); transform-origin: left; }
+    .hot:hover span { background: #f2b544; color: #2a1a00; }
+    @keyframes pulse { 50% { box-shadow: 0 0 0 9px rgba(242,181,68,0); } }
+    #card { left: 24px; bottom: 24px; width: 300px; padding: 16px 18px; border-radius: 14px; background: rgba(10, 40, 80, .88); pointer-events: auto;
+      opacity: 0; transform: translateY(20px); transition: all .3s; visibility: hidden; }
+    #card.show { opacity: 1; transform: none; visibility: visible; }
+    #card h3 { margin: 0 0 6px; color: #f2b544; } #card p { margin: 0 0 10px; font-size: 14px; line-height: 1.6; }
+    #card button { font: inherit; font-size: 13px; color: #fff; padding: 6px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,.4); background: rgba(255,255,255,.12); cursor: pointer; margin-right: 6px; }
+    #card .enter { background: #f2b544; color: #2a1a00; border: none; }
+    #fade { inset: 0; background: #000; opacity: 0; transition: opacity .45s; z-index: 50; }
+    #fade.on { opacity: 1; }
+    #roomhud { inset: 0; display: none; }
+    body.in-room #roomhud { display: block; }
+    body.in-room #inspect, body.in-room #labels, body.in-room #card, body.in-room #title, body.in-room #status, body.in-room #help, body.in-room #zone, body.in-room #alert, body.in-room #tip { display: none !important; }
+    #room-name { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); font-size: 26px; font-weight: 700; letter-spacing: 4px;
+      padding: 6px 24px; border-radius: 999px; background: rgba(60, 35, 10, .55); border: 1px solid rgba(242,181,68,.6); }
+    #roomhud .keys { position: absolute; left: 22px; bottom: 20px; font-size: 13px; line-height: 1.9; }
+    #roomhud .keys b { display: inline-block; min-width: 18px; padding: 0 6px; margin: 0 2px; border-radius: 4px; background: rgba(255,255,255,.25); text-align: center; }
+    #roomhud .go { position: absolute; right: 22px; top: 18px; display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
+    #roomhud button { font: inherit; font-size: 14px; color: #fff; padding: 7px 16px; border-radius: 10px; border: 1px solid rgba(255,255,255,.35); background: rgba(40, 25, 10, .55); cursor: pointer; }
+    #roomhud button.on { background: #f2b544; color: #2a1a00; border-color: #f2b544; }
+    #roomhud #exit-room { background: rgba(255, 120, 60, .9); border: none; margin-top: 6px; }
+    #roomhud #open-map { background: rgba(28, 18, 44, .85); border: 1px solid #e3b552; color: #ffe2a0; font-weight: 700; }
+  </style>
+  <script type="importmap">
+    { "imports": {
+      "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+    } }
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+  <div class="hud" id="title"><h1>梦幻闯关 · 无尽海洋</h1><p>豪华游轮的无尽航行</p></div>
+  <div class="hud" id="zone">启航码头</div>
+  <div class="hud" id="status"><span id="weather">☀️ 晴天</span><br /><span id="dist">航程 0 米</span></div>
+  <div class="hud" id="alert"></div>
+  <div class="hud" id="help">
+    <b>←</b><b>→</b> 减速 / 加速 &nbsp; <b>空格</b> 暂停 &nbsp; <b>滚轮</b> 拉近 / 拉远<br />
+    <b>X</b> 抛锚 / 起锚 &nbsp; <b>W</b> 切换天气 &nbsp; <b>1</b>~<b>9</b> 指定天气<br />
+    <b>C</b> 切换视角：<span id="mode">跟随视角</span> &nbsp; <b>点击游轮</b> 查看详情
+  </div>
+  <div class="hud" id="tip">点击查看游轮详情</div>
+  <div class="hud" id="labels"></div>
+  <div class="hud" id="card"><h3></h3><p></p><button class="enter">进入参观 →</button><button class="close">关闭</button></div>
+  <div class="hud" id="inspect">
+    <h2>梦幻之星号</h2>
+    <div class="en">DREAM STAR · LUXURY CRUISER</div>
+    <dl>
+      <dt>总长</dt><dd>340 米</dd><dt>甲板</dt><dd>18 层</dd>
+      <dt>载客</dt><dd>5,200 人</dd><dt>船员</dt><dd>1,800 人</dd>
+      <dt>航速</dt><dd>23 节</dd><dt>泳池</dt><dd>4 座</dd>
+      <dt>餐厅</dt><dd>12 家</dd><dt>套房</dt><dd>380 间</dd>
+    </dl>
+    <div class="views">
+      <button data-view="suite" class="wide">走进船舱 →</button>
+    </div>
+    <button id="exit-inspect">← 返回航行（Esc）</button>
+    <div class="hint">拖动旋转 · 滚轮缩放 · 点击金色标记查看介绍</div>
+  </div>
+  <div class="hud" id="roomhud">
+    <div id="room-name"></div>
+    <div class="go">
+      <button id="open-map">🗺 船舱地图（M）</button>
+      <button id="exit-room">← 返回游轮（Esc）</button>
+    </div>
+    <div class="keys"><b>W</b><b>S</b> 前进 / 后退 &nbsp; <b>A</b><b>D</b> 左右转身 &nbsp; <b>Shift</b> 奔跑 &nbsp; <b>V</b> 侦探视野 &nbsp; <b>K</b> 推理板<br />拖动鼠标 环顾四周 &nbsp; <b>滚轮</b> 拉近 / 拉远</div>
+  </div>
+  <div class="hud" id="fade"></div>
+  <div class="hud" id="loading">游轮装载中…</div>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
