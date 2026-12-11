@@ -446,8 +446,10 @@ function frame() {
 import { U as P_U } from './ocean.js';
 const loadingEl = $('loading');
 (async () => {
-  loadingEl.textContent = T('角色模型装载中… 0%', 'Loading characters… 0%');
-  await loadModels((p) => { loadingEl.textContent = T(`角色模型装载中… ${Math.round(p * 100)}%`, `Loading characters… ${Math.round(p * 100)}%`); });
+  // Only the ship and the sailor are needed for the first screen; they load side by side.
+  // The sea creatures and the suite diorama (~9 MB) load afterwards, in the background.
+  loadingEl.textContent = T('游轮装载中…', 'Loading the ship…');
+  const sailorP = loadCharacter('assets/models/sailor.glb', 1.35);
   const gltf = await new GLTFLoader().loadAsync('assets/luxury_cruise_ship_lowpoly.glb');
   const model = gltf.scene;
   const inner = new THREE.Group();
@@ -473,7 +475,7 @@ const loadingEl = $('loading');
   });
   inspector.onEnterRoom = enterRoom;
   loadingEl.textContent = T('小人装载中…', 'Loading your sailor…');
-  const player = await loadCharacter('assets/models/sailor.glb', 1.35);
+  const player = await sailorP;
   rooms = new RoomScene(renderer, player);
   rooms.onDoor = (id) => goRoom(id); // walking through a door switches rooms
   window.__music = initMusic(() => ({
@@ -495,6 +497,8 @@ const loadingEl = $('loading');
   weatherEl.textContent = WEATHERS[weather.key].name;
   loadingEl.remove();
   frame();
+  // creatures spawn in sea chunks built after this finishes (spawn() returns null until then)
+  setTimeout(() => loadModels(), 1500);
 })();
 
 window.__scene = {
