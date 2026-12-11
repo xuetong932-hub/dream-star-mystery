@@ -49,8 +49,11 @@ let sparkles = new Map();
 let propOf = new Map(); // clue id → its prop group in the current room
 
 // ---------- state ----------
-const save = () => { if (S) localStorage.setItem(SAVE_KEY, JSON.stringify(S)); };
-const loadSave = () => { try { return JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch { return null; } };
+// the ~15-minute quick run (S.quick) keeps its own save, so it never touches the full case
+const QUICK_KEY = 'dreamship.mystery.quick.v1';
+const keyOf = (s) => (s?.quick ? QUICK_KEY : SAVE_KEY);
+const save = () => { if (S) localStorage.setItem(keyOf(S), JSON.stringify(S)); };
+const loadSave = (key = SAVE_KEY) => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
 const have = (id) => S.clues.includes(id);
 const prof = () => PROFESSIONS[S.prof];
 const self = () => prof().npc;
@@ -144,7 +147,7 @@ const clueText = (id) => (tampered(id) && COV()?.evidence[id] ? COV().evidence[i
 const susShift = (d) => { S.flags.susTalk = Math.max(0, (S.flags.susTalk || 0) + d); };
 const susToast = (d) => toast(d < 0 ? T(`嫌疑 ${d}（现在 ${suspicion()}）`, `Suspicion ${d} (now ${suspicion()})`) : T(`嫌疑 +${d}（现在 ${suspicion()}）`, `Suspicion +${d} (now ${suspicion()})`));
 // chapter 1 opens in the dome restaurant with four passengers: if you are one of them, three are left to meet
-const need1 = () => Math.min(4, Object.keys(NPC_ROOM).filter((k) => NPC_ROOM[k] === 'dining' && k !== self()).length);
+const need1 = () => Math.min(S?.quick ? 2 : 4, Object.keys(NPC_ROOM).filter((k) => NPC_ROOM[k] === 'dining' && k !== self()).length);
 const talkedIn = (ch) => new Set(Object.keys(S.talked).filter((k) => k.startsWith(ch + ':')).map((k) => k.split(':')[1]));
 
 function linesFor(key) {
@@ -183,6 +186,7 @@ function drawClock() {
 const CH4_CLUES = ['string', 'ledger', 'clock', 'score', 'photo', 'ama', 'log', 'keycard', 'pearl', 'sample', 'ticket', 'letter'];
 const CH3_CLUES = ['neck', 'bath', 'petals', 'safe', 'tray'];
 const CH5_CLUES = ['body2', 'manuscript', 'cocoa', 'tornlog', 'memorial'];
+const Q_TESTI = () => (S?.quick ? 2 : 5), Q_CLUES = () => (S?.quick ? 3 : 6);   // chapter four, quick run vs full
 function objectives() {
   const o = [];
   const c = S.ch;
@@ -197,10 +201,10 @@ function objectives() {
     o.push({ t: T(`船东套房里的疑点（${got}/${all}）`, `Odd things in the owner's suite (${got}/${all})`), d: got >= all });
   } else if (c === 4) {
     const need = WITNESSES.filter((k) => k !== self());
-    const got = need.filter(valid).length, want = Math.min(5, need.length);
+    const got = need.filter(valid).length, want = Math.min(Q_TESTI(), need.length);
     o.push({ t: T(`取得有效证词（${Math.min(got, want)}/${want}）`, `Valid testimonies (${Math.min(got, want)}/${want})`), d: got >= want });
     const cl = CH4_CLUES.filter(have).length;
-    o.push({ t: T(`收集线索（${Math.min(cl, 6)}/6）`, `Clues collected (${Math.min(cl, 6)}/6)`), d: cl >= 6 });
+    o.push({ t: T(`收集线索（${Math.min(cl, Q_CLUES())}/${Q_CLUES()}）`, `Clues collected (${Math.min(cl, Q_CLUES())}/${Q_CLUES()})`), d: cl >= Q_CLUES() });
   } else if (c === 5) {
     for (const id of CH5_CLUES) o.push({ t: have(id) ? CLUES[id].name : (EN ? { body2: 'By the theatre clock', manuscript: 'Pages scattered in the theatre', cocoa: 'Ask head chef Marco (Ship\'s Galley)', tornlog: 'The chart table on the bridge', memorial: 'The marble pedestal by the bow pool' } : { body2: '剧院大钟旁', manuscript: '剧院里散落的纸页', cocoa: '问问主厨马可（船上厨房）', tornlog: '驾驶台的海图桌', memorial: '船头泳池的大理石基座' })[id], d: have(id) });
   } else if (c === 6) {
@@ -265,7 +269,7 @@ function missing() {
   } else if (c === 3 || c === 5) {
     for (const id of c === 3 ? CH3_CLUES : CH5_CLUES) if (!have(id)) out.push(clue(id));
   } else if (c === 4) {
-    const need = WITNESSES.filter((k) => k !== self()), want = Math.min(5, need.length);
+    const need = WITNESSES.filter((k) => k !== self()), want = Math.min(Q_TESTI(), need.length);
     const left = need.filter((k) => !valid(k)), lack = want - (need.length - left.length);
     if (lack > 0) {
       out.push({ id: 'tm', text: T(`还差 ${lack} 份有效证词。口供只是他们的说法——要在对话里「出示证据」，拿出与说法矛盾的线索，才算有效证词：`, `${lack} more valid testimon${lack > 1 ? 'ies' : 'y'} needed. A statement is only their side of it — "present evidence" in the conversation, a clue that contradicts what they said, to make it a valid testimony:`) });
@@ -278,7 +282,7 @@ function missing() {
           : got.length ? T(`${who(k)}：${said}——试试出示「${CLUES[got[0]].name}」。`, `${who(k)}: ${said} — try presenting "${CLUES[got[0]].name}".`) : T(`${who(k)}：${said}——${breakTxt || '先去找更多线索。'}`, `${who(k)}: ${said}. ${breakTxt || 'Find more clues first.'}`) });
       }
     }
-    const lackC = 6 - CH4_CLUES.filter(have).length;
+    const lackC = Q_CLUES() - CH4_CLUES.filter(have).length;
     if (lackC > 0) { const ids = CH4_CLUES.filter((x) => !have(x)); out.push({ id: 'cl', text: T(`还差 ${lackC} 条线索，可以去这些地方找：`, `${lackC} more clue${lackC > 1 ? 's' : ''} needed. Try these places:`) }); for (const id of ids.slice(0, Math.max(lackC + 1, 3))) out.push(clue(id)); }
   } else if (c === 6) {
     if (!have('bottle')) out.push(clue('bottle'));
@@ -1569,7 +1573,8 @@ function nextChapter() {
   if (!chapterDone()) return;
   S.ch += 1; S.hints = (S.hints ?? S.ch - 2) + 1; save();
   play('bell', { vol: 0.7 });
-  playChapter(S.ch);
+  if (S.quick && (S.ch === 2 || S.ch === 5)) quickSkip(S.ch);
+  else playChapter(S.ch);
   toast(T('💡 完成一章，获得 1 次提示', '💡 Chapter finished — you earned 1 hint'));
 }
 
@@ -1591,6 +1596,38 @@ function playChapter(n) {
     if (reveal) revealFlow(go);
     else go();
   });
+}
+
+// Quick run: chapter two, and chapters five and six, are told in a card instead of played.
+// Their clues go straight into the notebook; after five and six comes the memory awakening.
+const QUICK_SKIP = {
+  2: { to: 3, chs: [2], clues: ['harp', 'legend'] },
+  5: { to: 7, chs: [5, 6], clues: [...CH5_CLUES, 'bottle'] },
+};
+function quickSkip(n) {
+  const q = QUICK_SKIP[n];
+  for (const id of q.clues) if (CLUES[id] && !have(id)) S.clues.push(id);
+  if (n === 5) S.flags.warned = true;
+  S.ch = q.to; save();
+  const body = q.chs.length > 1 ? q.chs.flatMap((c) => [`<b>${CHAPTERS[c].title}</b>`, ...CHAPTERS[c].story]) : CHAPTERS[n].story;
+  card({ kicker: T('⚡ 快速体验 · 之后发生的事', '⚡ Quick play · What happened next'), title: q.chs.length > 1 ? T('风暴、第二具尸体，和海怪', 'A storm, a second body, and the kraken') : CHAPTERS[n].title,
+    body: [...body, T(`<small>完整版里，这${q.chs.length > 1 ? '两章' : '一章'}由你亲手调查。相关线索已经记进你的线索本。</small>`, `<small>In the full game you investigate ${q.chs.length > 1 ? 'these chapters' : 'this chapter'} yourself. The clues are already in your notebook.</small>`)],
+    button: T('继续', 'Continue') }, () => (n === 5 ? revealFlow(() => playChapter(q.to)) : playChapter(q.to)));
+}
+// After a case ends: back to the title (a quick run first shows what the full game holds).
+function endCase() {
+  const quick = !!S?.quick;
+  localStorage.removeItem(keyOf(S)); S = null; hooks.active = false; refreshHud();
+  if (quick) quickOutro(); else showTitle();
+}
+function quickOutro() {
+  card({ kicker: T('⚡ 快速体验结束', '⚡ End of quick play'), title: T('你只看到了游客眼里的真相', 'You only saw the truth through a passenger\'s eyes'),
+    body: [T('这艘船上的每个人都有自己的秘密。换一个身份登船，同一个夜晚会变成完全不同的故事——', 'Everyone on this ship has a secret. Board as someone else and the same night becomes a completely different story —'),
+      T('· <b>8 个可抽取的身份</b>：调酒师、船长、乐手……有人是凶手，有人是共犯，而他们一开始都不知道', '· <b>8 roles to draw</b>: the bartender, the captain, the musician… some are killers, some accomplices, and none of them knows it at first'),
+      T('· <b>当你就是凶手</b>：篡改证据、说服证人、在冰川上的全船投票里活下来', '· <b>When the killer is you</b>: doctor the evidence, talk witnesses round, survive the vote on the ice'),
+      T('· <b>第二桩命案</b>、风暴夜的大剧院、海怪巢穴里的漂流瓶', '· <b>A second murder</b>, the theatre on the night of the storm, the message bottle from the kraken\'s lair'),
+      T('· <b>10 个船上小游戏</b>、3D 记忆回放、潜行回忆', '· <b>10 shipboard mini-games</b>, 3D memory replays, Sneak · That Night')],
+    button: T('回到标题，抽一个新身份', 'Back to the title — draw a new role') }, showTitle);
 }
 
 // The memory awakening: the mermaid's song (a short comic), the hidden-role card with why and how,
@@ -1792,7 +1829,7 @@ function evaluate(case1, case2) {
     const ck = kind === 'hidden' ? 'hidden' : 'exposed';
     playComic(ck, { extra: caseTwoPanel(c2), card: { art: CARD_ART[S.prof], name: prof().name, line: COVER_EPILOGUE[S.prof][ck], epi: `${ck}_${S.prof}` } }).then(() =>
     card({ kicker: T('结局', 'Ending'), title: kind === 'fail' ? ENDINGS.fail.title : COVER_ENDINGS[kind].title, body, cls: kind === 'hidden' ? 'reveal' : 'blackout', button: T('结案总结', 'Case summary') }, () => caseRoll(kind, kind === 'fail' ? ENDINGS.fail.title : COVER_ENDINGS[kind].title, () => {
-      localStorage.removeItem(SAVE_KEY); S = null; hooks.active = false; refreshHud(); showTitle();
+      endCase();
     })));
     return;
   }
@@ -1800,12 +1837,15 @@ function evaluate(case1, case2) {
   const poirot = set.size === 1 && set.has(INTRUDER) && case2 === 'npc_captain';
   const kind = law ? 'law' : poirot ? 'poirot' : 'fail';
   S.ending = kind; save();
-  const E = ENDINGS[kind];
+  const E0 = ENDINGS[kind];
+  // a quick run only asks case one, so the opening line must not say you named the captain
+  const QUICK_FIRST = { law: T('你指认了主谋阿哲。', 'You named Zhe as the mastermind.'), poirot: T('你没有交出那五个人，对外宣称：「船东死于一名潜入者之手，凶手已跳海逃走。」', 'You hand over none of the five, and announce: "The owner was killed by an intruder, who has since jumped overboard."') };
+  const E = S.quick && QUICK_FIRST[kind] ? { ...E0, text: [QUICK_FIRST[kind], ...E0.text.slice(1)] } : E0;
   const c2 = caseTwoEnding(0, kind, case1, case2, c1ok);
   const extra = kind === 'fail' ? [...(c1ok || poirot ? [] : [C1_WRONG([...case1])]), c2.card] : [c2.card];
   // the solved film already shows the captain's confession (sv3); the lost one gets a case-two panel
   playComic(kind === 'fail' ? 'lost' : 'solved', { extra: kind === 'fail' ? caseTwoPanel(c2) : [], card: { art: CARD_ART[S.prof] || 'tourist', name: prof().name, line: EPILOGUE[S.prof][kind], epi: `${kind}_${S.prof}` } }).then(() => card({ kicker: T('结局', 'Ending'), title: E.title, body: kind === 'fail' ? [E.text[0], ...extra, ...E.text.slice(1), EPILOGUE[S.prof][kind]] : [...E.text, ...extra, EPILOGUE[S.prof][kind]], cls: kind === 'fail' ? 'blackout' : 'reveal', button: T('结案总结', 'Case summary') }, () => caseRoll(kind, E.title, () => {
-    localStorage.removeItem(SAVE_KEY); S = null; hooks.active = false; refreshHud(); showTitle();
+    endCase();
   })));
 }
 
@@ -1920,6 +1960,8 @@ body:has(.st-insp) #act-btn,body:has(.st-insp) #npc-bubble,body:has(.st-insp) #s
 .st-title.cover .sub{font-family:"KaiTi","STKaiti",serif;font-size:17px;letter-spacing:.06em;color:#f3dfb0;opacity:.95;margin:0 0 6px;text-shadow:0 2px 8px #000}
 .st-title.cover .st-lang{position:absolute;top:16px;right:18px}
 .cv-btns{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
+.cv-btns .st-b.quick{background:linear-gradient(180deg,#ffe9a8,#f0b847);color:#3a2408;box-shadow:0 0 0 2px rgba(255,226,150,.5),0 0 22px rgba(255,200,90,.55);animation:qkGlow 2.4s ease-in-out infinite}
+@keyframes qkGlow{50%{box-shadow:0 0 0 2px rgba(255,226,150,.8),0 0 34px rgba(255,200,90,.85)}}
 .st-title.cover .st-b{min-width:0;padding:12px 30px;font-size:16px;letter-spacing:.08em;border-radius:4px;background:linear-gradient(180deg,rgba(28,20,40,.88),rgba(12,9,20,.92));color:#ffe2a0;border:1.5px solid #c9a24e;box-shadow:inset 0 0 0 3px rgba(12,9,20,.9),inset 0 0 0 4px rgba(227,181,82,.45),0 6px 18px rgba(0,0,0,.5);text-shadow:0 1px 4px #000;transition:transform .15s,box-shadow .15s}
 .st-title.cover .st-b:hover{transform:translateY(-2px);box-shadow:inset 0 0 0 3px rgba(12,9,20,.9),inset 0 0 0 4px rgba(255,211,106,.8),0 0 22px rgba(227,181,82,.45)}
 .st-title.cover .st-b.go{background:linear-gradient(180deg,#f3d58a,#c9973e);color:#2a1a08;text-shadow:none;border-color:#ffe2a0}
@@ -2048,8 +2090,8 @@ function accuse() {
     const cards = people.filter((k) => n === 1 || k !== 'npc_business').map((k) => pc(k, CAST[k].name, CAST[k].role, `assets/fullbody/${k}.jpg`)).join('')
       + (n === 1 ? pc(INTRUDER, T('潜入者', 'An intruder'), T('对外宣称：一名潜入者所为，已跳海逃走', 'Announce: an intruder, who has jumped overboard'), '')
         : own === 2 ? pc('accident', T('失足坠落', 'He fell'), T('对外宣称：风浪太大，亚瑟失足坠落', 'Announce: the sea was rough and Arthur fell'), '') : '');
-    c.innerHTML = `<div class="k">${T('终章 · 冰川对质', 'Finale · Showdown on the Ice')} · ${T(`第 ${n} 案 / 共 2 案`, `Case ${n} of 2`)}</div>
-      <h2>${n === 1 ? T('案件一：谁杀了船东维克多？', 'Case one: who killed Victor, the owner?') : T('案件二：谁杀了作家亚瑟？', 'Case two: who killed Arthur, the writer?')}</h2>
+    c.innerHTML = `<div class="k">${T('终章 · 冰川对质', 'Finale · Showdown on the Ice')}${S.quick ? '' : ` · ${T(`第 ${n} 案 / 共 2 案`, `Case ${n} of 2`)}`}</div>
+      <h2>${n === 1 ? (S.quick ? T('谁杀了船东维克多？', 'Who killed Victor, the owner?') : T('案件一：谁杀了船东维克多？', 'Case one: who killed Victor, the owner?')) : T('案件二：谁杀了作家亚瑟？', 'Case two: who killed Arthur, the writer?')}</h2>
       <p class="hint">${n === 1 ? T('只能选一个人：这场合谋的主谋。拿不准就翻翻线索本：「证词」页里被线索推翻的口供，「关系图」里谁和谁有关联。', 'Choose one person: the mastermind behind it. Not sure? Look through your notebook: the statements broken by clues on the "Testimony" tab, and who is linked to whom on the "Relationships" tab.') : T('只能选一个人。想想两位死者的不同：一个先被药倒再被勒死，一个清醒着从包厢坠落。', 'Choose one person. Think about how the two deaths differ: one was drugged then strangled, the other fell from a box wide awake.')}</p>
       ${note}<div class="st-pcs">${cards}</div><div class="row"></div>`;
     const sync = () => c.querySelectorAll('.st-pc').forEach((x) => x.classList.toggle('sel', n === 1 ? picks[1].has(x.dataset.k) : picks[2] === x.dataset.k));
@@ -2065,7 +2107,8 @@ function accuse() {
     btn(T('📖 翻看线索本', '📖 Open notebook'), () => notebook(n === 1 ? 'test' : 'clues'));
     if (n === 1) {
       btn(T('再想想', 'Think again'), close);
-      btn(T('下一步：案件二 →', 'Next: case two →'), () => { if (!picks[1].size) { toast(T('为案件一选一个人', 'Choose one card for case one')); return; } play('pageFlip', { vol: 0.7 }); step(2); }, 'go');
+      if (S.quick) btn(T('就是这个人', 'This is the one'), () => { if (!picks[1].size) { toast(T('为案件一选一个人', 'Choose one card for case one')); return; } close(); play('gavel', { vol: 1 }); evaluate([...picks[1]], 'npc_captain'); }, 'go');
+      else btn(T('下一步：案件二 →', 'Next: case two →'), () => { if (!picks[1].size) { toast(T('为案件一选一个人', 'Choose one card for case one')); return; } play('pageFlip', { vol: 0.7 }); step(2); }, 'go');
     } else {
       if (own !== 1) btn(T('← 回到案件一', '← Back to case one'), () => step(1)); // the vote has been cast
       btn(T('就是他们', 'It was them'), () => { if (!picks[2]) { toast(T('为案件二选一个人', 'Choose one card for case two')); return; } close(); play('gavel', { vol: 1 }); evaluate([...picks[1]], picks[2]); }, 'go');
@@ -2116,7 +2159,10 @@ function showTitle() {
   const add = (txt, f, cls = 'go') => { const b = el('button', 'st-b ' + cls, txt); b.onclick = f; row.append(b); return b; };
   if (S && hooks.active) add(T('继续游戏', 'Resume'), () => closeTitle());
   else if (saved && !saved.ending) add(T(`继续探案（${CHAPTERS[saved.ch].title}）`, `Continue (${CHAPTERS[saved.ch].title})`), () => { S = saved; hooks.active = true; closeTitle(); refreshHud(); api.goRoom(CHAPTERS[S.ch].room, true); setTimeout(brief, 900); });
-  add(T('开始新的探案', 'New investigation'), pickProfession);
+  const qs = loadSave(QUICK_KEY);
+  if (!(S && hooks.active) && qs && !qs.ending) add(T(`继续快速体验（${CHAPTERS[qs.ch].title}）`, `Continue quick play (${CHAPTERS[qs.ch].title})`), () => { S = qs; hooks.active = true; closeTitle(); refreshHud(); api.goRoom(CHAPTERS[S.ch].room, true); setTimeout(brief, 900); });
+  else add(T('⚡ 快速体验（约 15 分钟）', '⚡ Quick play (about 15 min)'), () => pickProfession('tourist'), 'go quick');
+  add(T('开始新的探案', 'New investigation'), () => pickProfession());
   add(T('自由游览游轮', 'Explore the ship freely'), () => { closeTitle(); toFree(); }, '');
   const arch = loadArchive();
   if (arch.length) add(T(`📜 人物档案（${arch.length}）`, `📜 Character archive (${arch.length})`), archivePanel, '');
@@ -2155,7 +2201,7 @@ function closeTitle() { if (UI.title) { open.delete(UI.title); UI.title.remove()
 // "Spin" sends the row spinning — a tick each time a card passes the pointer — and it slows to a
 // stop on a random card: that is who you are. The card turns over and comes forward so you can
 // read its back, then you board as that person. (Hidden roles stay hidden — that is the game.)
-function pickProfession() {
+function pickProfession(forced = null) {   // forced: the quick run always lands on this role
   const t = UI.title;
   t.classList.remove('cover');
   const keys = Object.keys(PROFESSIONS), N = keys.length;
@@ -2192,7 +2238,7 @@ function pickProfession() {
   const spin = () => {
     if (spinning) return;
     spinning = true; go.disabled = true; redo.style.display = 'none';   // no sound on pressing spin, only the ticks
-    const pick = Math.floor(Math.random() * N);
+    const pick = forced ? keys.indexOf(forced) : Math.floor(Math.random() * N);
     const from = pos, dist = 3 * N + ((pick - from) % N + N) % N || 3 * N;  // three loops, then the pick
     const dur = 4200 + Math.random() * 900, t0 = performance.now();
     let last = Math.round(from);
@@ -2209,8 +2255,8 @@ function pickProfession() {
         play('spinWin', { vol: 0.9 });
         stage.classList.add('done'); won.classList.add('won');            // the chosen card turns over and comes forward
         go.textContent = `${T('以这个身份登船：', 'Board as ')}${won.dataset.nm}`; go.disabled = false;
-        go.onclick = () => startCase(won.dataset.k);
-        redo.style.display = ''; spinning = false;
+        go.onclick = () => startCase(won.dataset.k, !!forced);
+        redo.style.display = forced ? 'none' : ''; spinning = false;
       }, 350);
     };
     raf = requestAnimationFrame(step);
@@ -2225,8 +2271,9 @@ function pickProfession() {
   t.append(stage, btns);
 }
 
-function startCase(k) {
+function startCase(k, quick = false) {
   S = { prof: k, ch: 1, clues: [], talked: {}, testimonies: [], flags: {}, trust: {}, clock: chapterClock(1) };
+  if (quick) { S.quick = true; S.hints = 3; }   // a short run: a few hints up front
   hooks.active = true; save();
   closeTitle();
   playComic('opening').then(() => card({ kicker: T('你的表身份', 'Your role'), title: PROFESSIONS[k].name, body: [PROFESSIONS[k].pitch, T('你的里身份：<b>？？？</b> —— 它藏在这趟航程的某个角落。留意你的日记、你的口袋，和别人看你的眼神。', 'Your hidden role: <b>???</b> — it is hidden somewhere on this voyage. Watch your diary, your pockets, and the way people look at you.')], button: T('登船', 'Board the ship') }, () => playChapter(1)));
