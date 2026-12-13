@@ -147,6 +147,12 @@ export const OBSERVE_CSS = `
 .obs-side .hint{font-size:14px;opacity:.75;margin-bottom:14px}
 .obs-note{background:linear-gradient(180deg,#efe2c0,#e3d0a4);color:#2a1d0c;border-radius:3px;padding:12px 16px;margin:0 0 10px;box-shadow:0 4px 14px rgba(0,0,0,.45);font-size:16px;line-height:1.6;animation:obsIn .35s ease-out}
 .obs-note b{color:#7a3d10;margin-right:6px}
+.obs-note.empty{background:rgba(255,255,255,.06);color:#bba98a;border:1.5px dashed rgba(201,162,78,.45);box-shadow:none;font-size:14px}
+.obs-note.empty b{color:#c9a24e}
+.obs-side .hint b{color:#ffd36a}
+.obs-tip{font-size:14px;line-height:1.6;color:#ffd36a;margin:-6px 0 12px;animation:obsIn .35s ease-out}.obs-tip:empty{display:none}
+.obs-early{display:block;width:100%;margin:4px 0 10px;padding:10px 14px;font:inherit;font-size:16px;color:#2a1a08;background:linear-gradient(#f0cf7a,#c9a24e);border:none;border-radius:4px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.5);animation:obsIn .35s ease-out}
+.obs-early:hover{filter:brightness(1.08)}.obs-early[hidden]{display:none}
 @keyframes obsIn{from{opacity:0;transform:translateY(8px)}}
 .obs-q{margin-top:16px;animation:obsIn .35s ease-out}
 .obs-q p{font-size:18px;color:#ffe2a0;margin:0 0 10px}

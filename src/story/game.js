@@ -1386,7 +1386,8 @@ function observe(key) {
     const v = el('div', 'obs');
     v.innerHTML = `<button class="obs-skip">${T('跳过观察', 'Skip')}</button><div class="obs-pic"><img src="assets/portraits/${key}.png" alt=""></div>
       <div class="obs-side"><div class="k">${T('初见 · 观察', 'FIRST MEETING · OBSERVE')}</div><h2>${CAST[key].name}</h2>
-      <div class="hint">${T('用放大镜在这个人身上慢慢找。可疑的细节出现在镜片里，停一下就会记下来。', 'Sweep the magnifier over this person. When something suspicious shows in the glass, hold still and it gets noted.')} <b class="obs-n">0/${o.spots.length}</b></div><div class="obs-notes"></div></div>`;
+      <div class="hint">${T(`这个人身上有 <b>${o.spots.length} 处</b>可疑的细节。用放大镜慢慢找——镜片的金边亮起来，说明细节就在附近；停一下就会记下来。`, `This person has <b>${o.spots.length} telling details</b>. Sweep the magnifier slowly — when the lens's gold rim lights up, a detail is close; hold still and it gets noted.`)} <b class="obs-n">0/${o.spots.length}</b></div>
+      <div class="obs-tip"></div><div class="obs-notes">${o.spots.map(() => `<div class="obs-note empty"><b>🔍 ？？？</b>${T('还没发现', 'Not found yet')}</div>`).join('')}</div></div>`;
     document.body.append(v); open.add(v);
     setTimeout(() => v.classList.add('on'), 30);
     play('pageFlip', { vol: 0.5 });
@@ -1402,10 +1403,12 @@ function observe(key) {
     const lens = el('div', 'obs-lens', '<div class="obs-glass"></div><div class="obs-ring"></div><div class="obs-tag"></div>'); pic.append(lens);
     const glass = lens.querySelector('.obs-glass'), ring = lens.querySelector('.obs-ring'), tag = lens.querySelector('.obs-tag');
     glass.style.backgroundImage = `url(${src})`;
-    const found = new Set(); let px = -1, py = -1, dwellK = -1, dwellT = 0, raf = 0;
+    const found = new Set(); let px = -1, py = -1, dwellK = -1, dwellT = 0, raf = 0, asking = false, lastFind = performance.now(), stuck = 0;
+    const tip = v.querySelector('.obs-tip');
     // a detail counts as soon as it shows anywhere inside the glass: the glass shows the picture within
     // (lens radius / zoom) px of the pointer, so that is the catch radius; a bit wider makes the rim glow
-    const hitR = () => lens.offsetWidth / 2 / Z, NEAR = 2;
+    const hitR = () => lens.offsetWidth / 2 / Z;
+    let NEAR = 2;   // the rim glows within NEAR × the catch radius; it widens if you are stuck
     const spotAt = () => { // the closest unfound detail and its distance (px on the picture)
       const r = pic.getBoundingClientRect(); let best = -1, bd = 1e9;
       o.spots.forEach(([, x, y], i) => { if (found.has(i)) return; const d = Math.hypot(px - x / 100 * r.width, py - y / 100 * r.height); if (d < bd) { bd = d; best = i; } });
@@ -1414,16 +1417,30 @@ function observe(key) {
     const discover = (i) => {
       const [label, , , text] = o.spots[i]; found.add(i); dwellK = -1;
       play('clue', { vol: 0.55 });
-      notes.append(el('div', 'obs-note', `<b>🔍 ${label}</b>${text}`));
+      const slot = notes.querySelector('.obs-note.empty'); slot.className = 'obs-note'; slot.innerHTML = `<b>🔍 ${label}</b>${text}`;
+      lastFind = performance.now(); tip.innerHTML = '';
       const mk = el('div', 'obs-mark'); mk.style.left = o.spots[i][1] + '%'; mk.style.top = o.spots[i][2] + '%'; pic.append(mk);
       tag.textContent = label; lens.classList.remove('got'); void lens.offsetWidth; lens.classList.add('got');
       v.querySelector('.obs-n').textContent = `${found.size}/${o.spots.length}`;
-      if (found.size === o.spots.length) { setTimeout(() => { lens.classList.add('off'); ask(); }, 600); }
+      if (found.size === o.spots.length) { early.remove(); setTimeout(() => startAsk(), 600); }
+      else { early.textContent = T(`已经有想法了？现在就推断（已找到 ${found.size}/${o.spots.length}）`, `Got an idea? Deduce now (${found.size}/${o.spots.length} found)`); early.hidden = false; }
+    };
+    // you need not find them all: after the first one you may make your deduction at any time
+    const early = el('button', 'obs-early'); early.hidden = true; early.onclick = () => startAsk();
+    side.insertBefore(early, notes.nextSibling);
+    const startAsk = () => {
+      if (asking) return; asking = true; early.remove(); lens.classList.add('off'); tip.innerHTML = '';
+      notes.querySelectorAll('.obs-note.empty').forEach((n) => n.remove());
+      ask();
     };
     const tick = (now) => {
       if (!v.isConnected) return;
       raf = requestAnimationFrame(tick);
-      if (px < 0 || found.size === o.spots.length) { ring.style.setProperty('--p', 0); return; }
+      // stuck for a while: say what the glow means, then let it reach further (never where the detail is)
+      const idle = now - lastFind;
+      if (!asking && stuck === 0 && idle > 12000) { stuck = 1; NEAR = 3; tip.innerHTML = T('💡 不着急。慢慢扫过脸、手、衣服和随身的东西——镜片的金边一亮，就在那附近小幅挪动。', '💡 No rush. Sweep slowly over the face, the hands, the clothes and whatever they carry — when the gold rim lights up, make small moves around there.'); }
+      if (!asking && stuck === 1 && idle > 25000) { stuck = 2; NEAR = 4.2; tip.innerHTML = T(`💡 金边现在离得更远也会亮了。${found.size ? '也可以不找全，直接点下面的「现在就推断」。' : ''}`, `💡 The rim now lights up from further away.${found.size ? ' You can also stop here and press "Deduce now" below.' : ''}`); }
+      if (px < 0 || asking || found.size === o.spots.length) { ring.style.setProperty('--p', 0); return; }
       const [i, d] = spotAt(), HIT = hitR();
       lens.classList.toggle('warm', d < HIT * NEAR); lens.classList.toggle('hot', d < HIT);
       if (d < HIT) { if (dwellK !== i) { dwellK = i; dwellT = now; } const p = Math.min(1, (now - dwellT) / 650); ring.style.setProperty('--p', p); if (p >= 1) discover(i); }
@@ -1439,7 +1456,7 @@ function observe(key) {
       glass.style.backgroundSize = `${r.width * Z}px ${r.height * Z}px`;
       glass.style.backgroundPosition = `${L - px * Z}px ${L - py * Z}px`;
     };
-    pic.addEventListener('pointermove', move); pic.addEventListener('pointerdown', (e) => { move(e); const [i, d] = spotAt(); if (i >= 0 && d < hitR()) discover(i); });
+    pic.addEventListener('pointermove', move); pic.addEventListener('pointerdown', (e) => { if (asking) return; move(e); const [i, d] = spotAt(); if (i >= 0 && d < hitR()) discover(i); });
     pic.addEventListener('pointerleave', () => { px = -1; lens.classList.add('out'); });
     lens.classList.add('out');
     const ask = () => {
