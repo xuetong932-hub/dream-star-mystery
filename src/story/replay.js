@@ -46,22 +46,22 @@ function nightOfVictor(me) {
     steps: mine('bartender') ? [
       { k: 'say', lines: [T('20:38。酒廊里坐满了人，卡洛斯在台上调弦。没有人看吧台。', '20:38. The lounge is full, Carlos is tuning up on stage. No one is watching the bar.')] },
       { k: 'go', x: -5.2, z: 2.6, y: 1.2, reach: 1.9, label: T('拆下竖琴的第三十二根弦——G 弦', 'Take the thirty-second string off the harp — the G') },
-      { k: 'sfx', g: 'pluck', vol: 0.6 },
-      { k: 'say', lines: [T('那是父亲教你弹的第一根弦。你把它绕成一小圈，放进马甲口袋。', 'It was the first string your father taught you to play. You coil it small and slip it into your waistcoat pocket.')] },
+      { k: 'act', id: 'gstring' },     // find the G, loosen it with the tuning key while Ella looks away, pocket it
       { k: 'cam', from: [-0.6, 2.2, -3.4], to: [-2.0, 1.4, -7.3] },
       { k: 'say', lines: [T('台上，卡洛斯拨响了第一首歌。他看了你一眼，然后再也没有往吧台这边看。', 'On stage, Carlos strikes up the first song. He glances at you once, and never looks toward the bar again.')] },
       { k: 'cam' },
     ] : mine('musician') ? [
-      { k: 'say', lines: [T('20:38。酒廊里坐满了人。你的吉他已经调好了音。', '20:38. The lounge is full. Your guitar is already in tune.')] },
-      { k: 'go', x: -2.0, z: -6.9, y: 1.0, reach: 1.6, label: T('走上台，拨响第一首歌', 'Step up on stage and strike up the first song') },
-      { k: 'sfx', g: 'pluck', vol: 0.5 },
-      { k: 'say', lines: [T('第一首。第二首。第三首。你一刻都不能停——要让所有人都看着你，听着你。', 'The first song. The second. The third. You cannot stop for a moment — everyone has to be watching you, listening to you.')] },
+      { k: 'say', lines: [T('20:38。酒廊里坐满了人。台上的钢琴已经掀开了琴盖。', '20:38. The lounge is full. On stage, the piano lid is already up.')] },
+      { k: 'go', x: -2.0, z: -6.9, y: 1.0, reach: 1.6, label: T('走上台，坐到钢琴前', 'Step up on stage and sit down at the piano') },
+      { k: 'act', id: 'carlos' },      // a full round of the piano game: every dropped note turns a head toward the bar
       { k: 'cam', from: [-1.6, 2.3, 6.0], to: [-4.8, 1.2, 2.9] },
+      { k: 'act', id: 'gstring', auto: true },
       { k: 'say', lines: [T('台下，阿哲走到那架竖琴旁边，拆下了一根弦。你没有看他——你不能看他。', 'Below the stage, Zhe goes to the harp and takes off a string. You do not look at him — you must not.')] },
       { k: 'cam' },
     ] : [
       { k: 'say', lines: [elsewhere[me]] },
       { k: 'cam', from: [-1.6, 2.3, 6.0], to: [-4.8, 1.2, 2.9] },
+      { k: 'act', id: 'gstring', auto: true },
       { k: 'say', lines: [T('20:38。阿哲走到晨星号的竖琴旁边，拆下了第三十二根弦——G 弦。那是他父亲教他弹的第一根弦。', '20:38. Zhe goes to the Morning Star\'s harp and takes off the thirty-second string — the G. It was the first string his father taught him.')] },
       { k: 'cam', from: [-0.6, 2.2, -3.4], to: [-2.0, 1.4, -7.3] },
       { k: 'say', lines: [T('台上，卡洛斯拨响了第一首歌。从这一刻起，他一个小时都不会停。', 'On stage, Carlos strikes up the first song. From now on he will not stop for an hour.')] },
@@ -77,6 +77,7 @@ function nightOfVictor(me) {
     props: [{ id: 'clock', clue: 'clock' }, { id: 'score', clue: 'score' }],
     steps: [
       { k: 'cam', from: [-1.4, 2.2, -3.2], to: [-4.8, 1.5, -6.8] },
+      { k: 'act', id: 'clock', auto: true },
       { k: 'talk', who: IAN, lines: [
         ['x', T('20:40。空荡荡的剧院里，伊恩打开落地大钟的玻璃门，把指针往前拨了整整十五分钟。', '20:40. In the empty theatre Ian opens the glass door of the grandfather clock and moves the hands on a full fifteen minutes.')],
         ['n', T('十五分钟。等大家从剧院出来，都会记得——断电的时候，演出早就开始了。', 'Fifteen minutes. When everyone comes out of the theatre, they will all remember — the show had long started when the lights went out.')],
@@ -97,18 +98,19 @@ function nightOfVictor(me) {
     props: [{ id: 'ticket', clue: 'ticket' }, { id: 'tray', prop: 'tray', x: -5.5, z: 2.6, onTop: true }],
     steps: mine('bartender') ? [
       { k: 'go', x: -5.5, z: 3.0, y: 1.0, reach: 1.9, label: T('在送餐登记簿上签下名字', 'Sign your name in the room-service log') },
-      { k: 'sfx', g: 'pageFlip', vol: 0.7 },
       { k: 'talk', who: MARCO, lines: [
         ['n', T('你？船东的夜宵一向是我们厨房送上去的。', 'You? The owner\'s supper always goes up from the galley.')],
         ['p', T('他点了一杯红酒配汤，酒廊出的。我顺路一起端上去。', 'He wants a glass of red with it, from the lounge. I\'ll take both up together.')],
-        ['n', T('……行吧，签个字。汤要是凉了，可别怪到我头上。', '…Fine, sign for it. If the soup goes cold, don\'t blame me.')],
       ] },
+      { k: 'act', id: 'sign' },        // trace the signature before Marco loses patience
       { k: 'go', x: -5.5, z: 2.6, y: 1.0, reach: 1.7, label: T('端起托盘', 'Pick up the tray') },
       { k: 'sfx', g: 'plate', vol: 0.7 }, { k: 'hide', id: 'tray' },
-      { k: 'dark', lines: [T('走廊拐角，一个人也没有。', 'Round the corner of the corridor, no one.'), T('你拧开那只小瓶，把安眠药倒进了红酒里。', 'You unscrew the little bottle and pour the sleeping draught into the wine.'), T('20:45，你敲开船东套房的门。维克多在浴室里讲电话，头也没回：「放床头。」', '20:45. You knock at the owner\'s suite. Victor is on the phone in the bathroom and does not turn round: "Put it by the bed."')], sfx: 'pour' },
+      { k: 'act', id: 'wine' },        // unscrew, pour just enough, hide the vial, stir it away
+      { k: 'dark', lines: [T('20:45，你敲开船东套房的门。维克多在浴室里讲电话，头也没回：「放床头。」', '20:45. You knock at the owner\'s suite. Victor is on the phone in the bathroom and does not turn round: "Put it by the bed."')] },
     ] : [
       { k: 'say', lines: [elsewhere[me]] },
       { k: 'cam', from: [-2.2, 2.2, 4.8], to: [-4.6, 1.3, 2.6] },
+      { k: 'act', id: 'sign', auto: true },
       { k: 'talk', who: MARCO, lines: [
         ['x', T('20:42。阿哲走进厨房，在送餐登记簿上签下自己的名字。', '20:42. Zhe walks into the galley and signs his name in the room-service log.')],
         ['n', T('你？船东的夜宵一向是我们厨房送上去的。', 'You? The owner\'s supper always goes up from the galley.')],
@@ -116,7 +118,8 @@ function nightOfVictor(me) {
         ['n', T('……行吧，签个字。', '…Fine, sign for it.')],
       ] },
       { k: 'hide', id: 'tray' }, { k: 'hide', id: ZHE }, { k: 'sfx', g: 'plate', vol: 0.6 },
-      { k: 'say', lines: [T('他端着托盘出了门。走廊拐角，安眠药倒进了那杯红酒。', 'He carries the tray out. Round the corner of the corridor, the sleeping draught goes into the wine.')] },
+      { k: 'say', lines: [T('他端着托盘出了门。', 'He carries the tray out.')] },
+      { k: 'act', id: 'wine', auto: true },
       { k: 'cam' },
     ],
   });
@@ -129,19 +132,19 @@ function nightOfVictor(me) {
     props: [{ id: 'victor', prop: 'body', clue: 'neck' }, { id: 'tray', clue: 'tray' }, { id: 'petals', clue: 'petals', hidden: true }],
     steps: mine('saree') ? [
       { k: 'sneak', level: 'priya' },
-      { k: 'say', lines: [T('20:50。你用那张偷来的万能房卡刷开了套房的门。锁「咔」地一响——你屏住了呼吸。', '20:50. You open the suite with the stolen master key card. The lock clicks — you hold your breath.')] },
-      { k: 'sfx', g: 'latch', vol: 0.8 },
+      { k: 'act', id: 'keycard' },     // swipe at the right speed: too fast or too slow beeps red
       { k: 'go', x: 1.15, z: -1.85, y: 0.9, reach: 1.9, label: T('看一眼床头柜上的酒杯', 'Look at the wine glass on the nightstand') },
       { k: 'say', lines: [T('酒杯空了。维克多仰面躺在床上，睡得很沉。', 'The glass is empty. Victor lies on his back on the bed, deeply asleep.')] },
       { k: 'go', x: -2.6, z: 3.6, y: 1.0, reach: 1.6, label: T('把门虚掩着，留给阿哲', 'Leave the door on the latch for Zhe') },
-      { k: 'sfx', g: 'doorClose', vol: 0.4 }, { k: 'show', id: 'petals' },
-      { k: 'say', lines: [T('你转身走了。鞋底沾着的玫瑰花瓣，落了几片在地毯上——你没有发现。', 'You turn and go. A few rose petals from the soles of your shoes fall on the carpet — you never notice.')] },
+      { k: 'act', id: 'latch' },       // the towel over the latch; the petals fall
+      { k: 'show', id: 'petals' },
     ] : [
       { k: 'say', lines: [elsewhere[me] || T('你在走廊尽头等着。', 'You wait at the end of the corridor.')] },
       { k: 'cam', from: [-3.4, 2.0, 1.4], to: [-1.4, 1.1, 2.8] },
-      { k: 'sfx', g: 'latch', vol: 0.8 },
+      { k: 'act', id: 'keycard', auto: true },
       { k: 'say', lines: [T('20:50。普丽娅用偷来的万能房卡刷开了套房的门。床头的酒杯空了，维克多已经睡熟。', '20:50. Priya opens the suite with the stolen master key card. The glass by the bed is empty; Victor is fast asleep.'),
         T('她把门虚掩着，留给阿哲。鞋底的玫瑰花瓣，落了几片在地毯上。', 'She leaves the door on the latch for Zhe. A few rose petals from her shoes fall on the carpet.')] },
+      { k: 'act', id: 'latch', auto: true },
       { k: 'hide', id: PRIYA }, { k: 'show', id: 'petals' },
       { k: 'cam' },
     ],
@@ -165,15 +168,16 @@ function nightOfVictor(me) {
       { k: 'sneak', level: 'zhe' },
       { k: 'say', lines: [T('门虚掩着，和计划里一模一样。维克多睡得很沉。', 'The door is on the latch, just as planned. Victor is fast asleep.')] },
       { k: 'go', x: 1.7, z: 0.2, y: 0.9, reach: 1.6, label: T('走到床边，掏出那根 G 弦', 'Go to the bed and take out the G string') },
-      { k: 'dark', lines: [T('……', '…'), T('灯亮起来的时候，一切都已经结束了。', 'When the lights come back, it is all over.')] },
+      { k: 'act', id: 'string' },      // hands, a silhouette, a heartbeat — never the victim
       { k: 'go', x: 4.2, z: 2.9, y: 0.7, reach: 1.8, label: T('把浴缸的热水开到最大', 'Turn the bath\'s hot tap all the way') },
-      { k: 'sfx', g: 'pour', synth: true },
-      { k: 'say', lines: [T('滚烫的水会让他凉得慢一些。所有人都会以为，他死得比实际更晚。', 'Scalding water will slow his cooling. Everyone will think he died later than he did.')] },
+      { k: 'act', id: 'bath' },
     ] : [
       { k: 'dark', sfx: 'powerCut', lines: [darkWhere[me],
         T('20:52，梦幻号驶进漩涡海峡，主电路按规程切到备用电源，全船熄灯。九十秒里，阿哲走进了虚掩的套房，用那根 G 弦——', '20:52. The Dream Star enters Whirlpool Strait; by regulation the main circuit switches to backup power and every light on board goes out. In those ninety seconds Zhe walks into the suite through the door left on the latch, and with the G string —'),
-        T('……', '…'),
-        T('灯亮起来的时候，浴缸里的热水已经开到了最大。', 'When the lights come back, the bath\'s hot tap is running full.')] },
+        ] },
+      { k: 'act', id: 'string', auto: true },
+      { k: 'act', id: 'bath', auto: true },
+      { k: 'say', lines: [T('灯亮起来的时候，浴缸里的热水已经开到了最大。', 'When the lights come back, the bath\'s hot tap is running full.')] },
     ],
   });
 
@@ -184,11 +188,8 @@ function nightOfVictor(me) {
     cast: [],
     props: [{ id: 'victor', prop: 'body', clue: 'neck' }, { id: 'tray', clue: 'tray' }, { id: 'petals', clue: 'petals' }, { id: 'tub', clue: 'bath' }],
     steps: [
-      { k: 'say', lines: [T('维克多的睡袍挂在门后。你穿上它，又把他的手表扣在手腕上。', 'Victor\'s dressing gown hangs behind the door. You put it on, and buckle his watch round your wrist.')] },
-      { k: 'go', x: 0.0, z: -3.4, y: 1.3, reach: 1.6, label: T('穿着船东的睡袍，站到窗前', 'Stand at the window in the owner\'s gown') },
-      { k: 'flash' }, { k: 'sfx', g: 'metalClick', vol: 0.8 },
-      { k: 'say', lines: [T('对面餐厅的穹顶下，一盏闪光灯亮了一下。是哈米德。', 'Across in the restaurant, under the dome, a flash goes off once. Hamid.'),
-        T('你把手表戴在了右手——和你自己平时一样。你忘了，维克多一向戴在左手。', 'You wore the watch on your right wrist — the way you always do. You forgot that Victor always wore his on the left.')] },
+      { k: 'go', x: 0.0, z: -3.4, y: 1.3, reach: 1.6, label: T('在窗边换上维克多的睡袍', 'By the window, put on Victor\'s gown') },
+      { k: 'act', id: 'gown' },        // the gown, the watch on the wrong wrist, the pose; Hamid's flash
     ],
   });
   else scenes.push({
@@ -201,13 +202,11 @@ function nightOfVictor(me) {
       { k: 'say', lines: [T('21:10。灯早就亮了，餐厅里又热闹起来。你在窗边坐定，对面就是船东套房的窗户。', '21:10. The lights have long been back and the restaurant is lively again. You settle by the window; across the way is the owner\'s suite.'),
         T('窗帘拉开了。一个穿睡袍的人站在窗前——是阿哲。', 'The curtain is drawn back. A man in a dressing gown stands at the window — Zhe.')] },
       { k: 'go', x: 7.1, z: 9.1, y: 1.1, reach: 1.7, label: T('举起相机，对准套房的窗户', 'Raise your camera at the suite window') },
-      { k: 'flash' }, { k: 'sfx', g: 'metalClick', vol: 0.8 },
-      { k: 'say', lines: [T('21:10。照片里的「维克多」，还活着。', '21:10. In the photograph, "Victor" is still alive.'),
-        T('二十年前，他们说你拍下的锁死的救生艇是伪造的。这一次，你拍的照片真的是假的。', 'Twenty years ago they said your photograph of the locked lifeboats was a fake. This time, your photograph really is one.')] },
+      { k: 'act', id: 'photo' },       // aim, focus, and the shutter at 21:10 exactly
     ] : [
       { k: 'say', lines: [elsewhere[me]] },
       { k: 'cam', from: [5.0, 2.2, 11.6], to: [7.4, 1.5, 8.6] },
-      { k: 'flash' }, { k: 'sfx', g: 'metalClick', vol: 0.8 },
+      { k: 'act', id: 'photo', auto: true },
       { k: 'say', lines: [T('21:10。哈米德举起相机，拍下了站在套房窗前、穿着睡袍的「维克多」——那是阿哲。', '21:10. Hamid raises his camera and photographs "Victor" at the suite window in his dressing gown — Zhe.'),
         T('从这一刻起，船上所有人都会以为，维克多那时还活着。', 'From now on, everyone on board will believe Victor was still alive then.')] },
       { k: 'cam' },
@@ -270,9 +269,7 @@ function nightOfArthur() {
         { k: 'talk', who: ARTHUR, lines: [['n', T('你来了。想好了吗，船长？', 'You came. Have you decided, Captain?')]] },
         { k: 'choose', who: ARTHUR, opts: [T('把手稿给我。', 'Give me the manuscript.'), T('二十年了……放过我吧。', 'Twenty years… let me be.')],
           then: [['n', T('四十七个人。那天晚上，没有人放过他们。', 'Forty-seven people. That night, no one let them be.')]] },
-        { k: 'dark', sfx: 'thunder', lines: [T('你伸手去抢那叠手稿。他往后退，背抵上了包厢的栏杆——', 'You reach for the manuscript. He steps back, and his back meets the rail of the box —'),
-          T('他抓住了你的袖口。金纽扣崩开的声音，比窗外的风暴还响。', 'He catches your cuff. The gold button snaps off louder than the storm outside.'),
-          T('然后，是「咚」的一声。', 'Then, a dull thud.')] },
+        { k: 'act', id: 'tug' },          // the struggle for the manuscript; the cuff button flies; a thud in the dark
         { k: 'hide', id: ARTHUR }, { k: 'cam' },
         { k: 'say', lines: [T('包厢里只剩下你一个人。袖口上，少了一颗纽扣。', 'You are alone in the box. A button is missing from your cuff.')] },
       ] },
@@ -283,9 +280,7 @@ function nightOfArthur() {
       steps: [
         { k: 'say', lines: [T('1:30。大副去吃夜宵了，驾驶台上只有你和风暴。', '1:30. The first officer has gone for something to eat; there is only you and the storm on the bridge.')] },
         { k: 'go', x: 1.5, z: -2.3, y: 1.1, reach: 1.9, label: T('撕下写着「0:10 船长离开驾驶台」的那一页', 'Tear out the page that says "0:10 captain leaves the bridge"') },
-        { k: 'sfx', g: 'scratch', vol: 0.8 },
-        { k: 'say', lines: [T('你把那一页对折，再对折，放进制服的内袋。', 'You fold the page in half, and in half again, and put it in the inside pocket of your uniform.'),
-          T('可撕口边上，还留着半行字。你没有发现。', 'But half a line is still left on the torn edge. You never notice.')] },
+        { k: 'act', id: 'tear' },         // tear slowly along the binding; fold it twice; half a line stays behind
       ] },
   ];
 }

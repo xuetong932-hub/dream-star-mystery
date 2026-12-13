@@ -34,6 +34,7 @@ import { openSneak, sneakOpen, sneakOn, sneakUnlocked, sneakReady, playUnlock, s
 import { SUITES } from '../suites.js';
 import { addNpc } from '../rooms_lux.js';
 import { replayScenes, REPLAY_TEXT, REPLAY_CSS } from './replay.js';
+import { openAct, actOpen, closeAct, MEMORY_ACTS_CSS } from './memory_acts.js';
 // what each clue sounds like when you pick it up / look it over
 const PROP_SFX = { tray: [['plate', 0.7], ['glass', 0.5, 0.12]], safe: [['safe', 0.9]], book: [['bookOpen', 0.8]], deliverybook: [['bookOpen', 0.8]], papers: [['pageFlip', 0.8]], tornlog: [['pageFlip', 0.8]], letter: [['pageFlip', 0.7], ['cloth', 0.4]], card: [['pageFlip', 0.6]], stand: [['pageFlip', 0.7]], lectern: [['bookOpen', 0.8]], plaque: [['metal', 0.6]], photo: [['glass', 0.4]], harp: [['pluck', 0.9]], oilbag: [['leather', 0.8]], samplecab: [['latch', 0.6], ['glass', 0.5, 0.2]], bottle: [['glass', 0.7], ['cork']], tub: [['pour']], petals: [['cloth', 0.4]], clock: [['tick', 0.9], ['tick', 0.7, 1]], body: [['cloth', 0.6]], body2: [['cloth', 0.6]] };
 const propSound = (prop) => (PROP_SFX[prop] || [['scratch', 0.4]]).forEach(([g, vol, delay]) => (g === 'cork' || g === 'pour' ? synth(g) : play(g, { vol, delay, gap: 0 })));
@@ -141,7 +142,7 @@ const CREW = () => Object.keys(NPC_ROOM).filter((k) => k !== self() && k !== 'np
 const VOTERS = () => [...CREW(), ...Object.keys(PAX)];
 const allies = () => CREW().filter((k) => (S.trust?.[k] || 0) >= ALLY);
 const pardons = () => (COV() ? Math.min(MAX_ALLIES, allies().length) : 0);
-const rawSuspicion = () => (COV() ? traces().length + (S.flags.susTalk || 0) + (S.flags.sneak || 0) : 0);   // sneak: the stealth level in your memory (−1 unseen, +1 per witness)
+const rawSuspicion = () => (COV() ? traces().length + (S.flags.susTalk || 0) + (S.flags.sneak || 0) + (S.flags.acts || 0) : 0);   // sneak: the stealth level in your memory (−1 unseen, +1 per witness)
 const suspicion = () => Math.max(0, rawSuspicion() - pardons());
 const clueText = (id) => (tampered(id) && COV()?.evidence[id] ? COV().evidence[id].done : persp(CLUES[id].text) + (ROLE_EXTRA[id]?.[S.prof] ? '<br><b>' + ROLE_EXTRA[id][S.prof] + '</b>' : ''));
 const susShift = (d) => { S.flags.susTalk = Math.max(0, (S.flags.susTalk || 0) + d); };
@@ -317,7 +318,7 @@ function useHint() {
   S.hints ??= 0; S.hintSeen ??= {};
   const left = missing();
   if (!left.length) {
-    card({ kicker: `💡 ${T('提示', 'Hint')} · ${CHAPTERS[S.ch].title}`, title: T('本章已完成', 'Chapter complete'), body: [T('点击任务面板里的「▶ 进入下一章」继续。', 'Click "▶ Next chapter" in the task panel to go on.')], note: T('（不消耗提示次数）', '(No hint used.)'), button: T('知道了', 'Got it') });
+    card({ kicker: `💡 ${T('提示', 'Hint')} · ${CHAPTERS[S.ch].title}`, title: T('本章已完成', 'Chapter complete'), body: [allDone() ? T('马上会自动进入下一章。', 'The next chapter starts in a moment.') : T('点击任务面板里的「▶ 进入下一章」继续。', 'Click "▶ Next chapter" in the task panel to go on.')], note: T('（不消耗提示次数）', '(No hint used.)'), button: T('知道了', 'Got it') });
     return;
   }
   const old = S.hintSeen[S.ch], seen = new Set(Array.isArray(old) ? old : old ? [String(old).split(':')[0]] : []);
@@ -355,7 +356,7 @@ function wireHooks() {
     return `${first ? first.t : linesFor(key)[0]}<br><span style="opacity:.65;font-size:12px">${T('按 E 交谈', 'Press E to talk')}</span>`;
   };
   hooks.memory = () => (RP.on && RP.scene ? `${RP.scene.time} · ${RP.scene.place}` : hooks.active && S ? MEMORY[S.prof]?.[S.ch] || '' : '');
-  hooks.modal = () => open.size > 0 || barOpen() || kitchenOpen() || harpOpen() || waiterOpen() || spaOpen() || tidyOpen() || safeOpen() || pianoOpen() || helmOpen() || sneakOpen();
+  hooks.modal = () => open.size > 0 || barOpen() || kitchenOpen() || harpOpen() || waiterOpen() || spaOpen() || tidyOpen() || safeOpen() || pianoOpen() || helmOpen() || sneakOpen() || actOpen();
   hooks.game = () => (kitchenOpen() ? 'kitchen' : null);   // minigames with their own BGM (music.js)
   hooks.silent = () => pianoOpen() || harpOpen();   // the instruments play over silence
   hooks.seatAct = (tag) => (tag === 'piano' ? { label: T('🎹 弹钢琴', '🎹 Play the piano'), onUse: () => openPiano() } : null);
@@ -640,10 +641,21 @@ async function rpStep(st) {
       if (first && !RP.skip) { const d = seen === 0 ? -1 : Math.min(2, seen); S.flags[key] = seen; S.flags.sneak = (S.flags.sneak || 0) + d; save(); refreshHud(); susToast(d); }
       return;
     }
+    case 'act': {     // a close-up of something the killers really did (memory_acts.js): yours you do, a partner's you watch
+      const key = `act:${st.id}`, first = S.flags[key] === undefined;
+      const out = await openAct(st.id, { auto: !!st.auto, pose: S.flags.pose });
+      if (out.pose) { S.flags.pose = out.pose; save(); }
+      if (!st.auto && first && !RP.skip && out.result !== 'skip') {
+        const d = out.result === 'clean' ? -1 : out.result === 'slip' ? 1 : 0;
+        S.flags[key] = out.result; S.flags.acts = (S.flags.acts || 0) + d; save(); refreshHud(); if (d) susToast(d);
+      }
+      return;
+    }
   }
 }
 function rpSkip() {
   RP.skip = true;
+  closeAct();
   if (VN.busy) { const r = VN.resolve; if (VN.choosing) VN.pick?.(0); vnClose(); r?.(); }
   RP.wake?.();
 }
@@ -1565,9 +1577,23 @@ function brief() {
   o.querySelector('.ok').onclick = close;
 }
 
+// Every goal of the chapter met (optional ones too) → the next chapter starts by itself.
+// If only an optional goal is left (a cover-up you may still want to do), the button stays.
+const allDone = () => S.ch < 7 && objectives().every((x) => x.d);
+let autoNext = 0;
 function afterProgress() {
   refreshHud();
-  if (chapterDone()) toast(T('本章目标已完成 —— 点击左上角「进入下一章」', 'Chapter goals done — click "Next chapter" at the top left'));
+  if (!chapterDone()) return;
+  if (!allDone()) { toast(T('必做目标已完成 —— 可选目标做完会自动进入下一章，也可以点「进入下一章」', 'Required goals done — finish the optional one to move on automatically, or click "Next chapter"')); return; }
+  if (autoNext) return;
+  const ch = S.ch;
+  toast(T('✔ 本章目标全部完成，即将进入下一章……', '✔ Chapter complete — moving on…'));
+  const tryGo = () => {
+    if (!S || S.ch !== ch || !chapterDone()) { autoNext = 0; return; }
+    if (open.size || VN.busy || RP.on) { autoNext = setTimeout(tryGo, 500); return; } // wait until panels and talks are closed
+    autoNext = 0; nextChapter();
+  };
+  autoNext = setTimeout(tryGo, 1600);
 }
 
 function nextChapter() {
@@ -2291,7 +2317,7 @@ function startCase(k, quick = false) {
 // ---------- entry ----------
 export function initStory(a) {
   api = a;
-  const st = el('style'); st.textContent = CSS + REL_CSS + COMIC_CSS + OBSERVE_CSS + DECO_CSS + DEDUCE_CSS + SUMMARY_CSS + REPLAY_CSS + TL_CSS + STAMP_CSS + LIES_CSS; document.head.append(st);
+  const st = el('style'); st.textContent = CSS + REL_CSS + COMIC_CSS + OBSERVE_CSS + DECO_CSS + DEDUCE_CSS + SUMMARY_CSS + REPLAY_CSS + MEMORY_ACTS_CSS + TL_CSS + STAMP_CSS + LIES_CSS; document.head.append(st);
   UI.hud = el('div'); UI.hud.id = 'st-hud'; document.body.append(UI.hud);
   UI.toast = el('div', 'st-toast'); document.body.append(UI.toast);
   UI.clock = el('div'); UI.clock.id = 'st-clock'; document.body.append(UI.clock);

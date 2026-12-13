@@ -157,6 +157,7 @@ function pedal(on) {
 
 // ---------- styles ----------
 const CSS = `
+#mg-pn .pn-chip.mem{color:#ff8a7a;letter-spacing:.08em}#mg-pn .memline{font-family:'Songti SC','Noto Serif SC',serif;font-size:16px;line-height:1.7;color:#f6ecd8}
 #mg-pn{position:fixed;inset:0;z-index:80;font-family:"Microsoft YaHei","PingFang SC",sans-serif;color:#f7e8c8;user-select:none;overflow:hidden;background:#140c1e url(${A}bg.jpg) no-repeat}
 #mg-pn *{box-sizing:border-box}
 #mg-pn button{font-family:inherit;cursor:pointer}
@@ -245,20 +246,23 @@ const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls)
 const esc = (s) => String(s).replace(/[<&"]/g, (c) => ({ '<': '&lt;', '&': '&amp;', '"': '&quot;' }[c]));
 const fmt = (ms) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
-export function openPiano() {
+// opts.memory: Carlos's memory (凶手回忆, 20:38). Straight to the score list, no way out but to play one
+// piece; when it ends, onDone({ stars, miss, notes }) and the piano closes. No coins, no records.
+export function openPiano(opts = {}) {
   if (root) return;
   let css = document.getElementById('mg-pn-css');
   if (!css) { css = el('style'); css.id = 'mg-pn-css'; document.head.append(css); }
   css.textContent = CSS;
   root = el('div'); root.id = 'mg-pn';
   document.body.append(root);
-  st = { mode: null, coins: lsGet(COIN_KEY, 0), timers: [], rec: null, playing: null, game: null, diff: 'easy', tempo: 1, pedal: false, down: new Set(), lbl: true };
+  st = { mode: null, coins: lsGet(COIN_KEY, 0), timers: [], rec: null, playing: null, game: null, diff: 'easy', tempo: 1, pedal: false, down: new Set(), lbl: true, mem: opts.memory || null };
+  if (st.mem) { root.classList.add('mem'); root.style.zIndex = 90; }
   addEventListener('keydown', onKey, true);
   addEventListener('keyup', onKeyUp, true);
   addEventListener('resize', layout);
   sound(); warm();
   play('pageFlip', { vol: 0.4 });
-  menu();
+  if (st.mem) songMenu(); else menu();
   const loop = (now) => { if (!root) return; frame(now); raf = requestAnimationFrame(loop); };
   raf = requestAnimationFrame(loop);
 }
@@ -279,6 +283,7 @@ function onKey(e) {
   if (e.code === 'Escape') {
     e.stopPropagation();
     const pop = root.querySelector('.pn-pop[data-esc]');
+    if (st.mem) { if (st.game && !st.game.done) songMenu(); return; }
     if (pop) pop.remove(); else if (st.mode) menu(); else closePiano();
     return;
   }
@@ -336,9 +341,9 @@ function layout() {
 function topbar(title, extra = '') {
   return `<div class="pn-top glass"><span class="pn-title">🎹 ${title}</span>${extra}<span class="pn-sp"></span>
     ${st.mode ? `<span class="pn-chip" data-pedal title="Space">${T('踏板', 'Pedal')} ␣</span><button class="pn-btn" data-a="lbl">${st.lbl ? T('隐藏键位', 'Hide keys') : T('显示键位', 'Show keys')}</button>` : ''}
-    <span class="pn-chip">🪙 <b data-coins>${st.coins}</b></span>
+    ${st.mem ? `<span class="pn-chip mem">● ${T('记忆', 'MEMORY')} · 20:38</span>` : `<span class="pn-chip">🪙 <b data-coins>${st.coins}</b></span>
     ${st.mode ? `<button class="pn-btn" data-a="menu">${T('换模式', 'Modes')}</button>` : ''}
-    <button class="pn-btn pn-x" data-a="close" title="Esc">✕</button></div>`;
+    <button class="pn-btn pn-x" data-a="close" title="Esc">✕</button>`}</div>`;
 }
 function kbHTML() {
   let h = '';
@@ -351,7 +356,7 @@ function kbHTML() {
 function shell(title, extra) {
   root.innerHTML = topbar(title, extra) + kbHTML();
   root.classList.toggle('nolbl', !st.lbl);
-  root.querySelector('[data-a=close]').onclick = () => closePiano();
+  root.querySelector('[data-a=close]')?.addEventListener('click', () => closePiano());
   root.querySelector('[data-a=menu]')?.addEventListener('click', () => menu());
   root.querySelector('[data-a=lbl]')?.addEventListener('click', (e) => { st.lbl = !st.lbl; root.classList.toggle('nolbl', !st.lbl); e.currentTarget.textContent = st.lbl ? T('隐藏键位', 'Hide keys') : T('显示键位', 'Show keys'); });
   root.querySelector('[data-pedal]')?.addEventListener('pointerdown', () => pedal(!st.pedal));
@@ -493,7 +498,7 @@ function songMenu() {
   shell(T('跟谱演奏', 'Play a Score'));
   const best = lsGet(BEST_KEY, {});
   const pop = el('div', 'pn-pop'); pop.style.background = 'rgba(8,4,16,.3)';
-  pop.innerHTML = `<div class="pn-card"><h3><img src="${A}sheet.png" style="height:38px;vertical-align:middle"> ${T('选一首曲子', 'Pick a piece')}</h3>
+  pop.innerHTML = `<div class="pn-card">${st.mem ? `<p class="memline">${T('20:38。酒廊里坐满了人。阿哲在吧台后面等着——<br>你要让所有人的眼睛都看着台上，一刻也不能停。', '20:38. The lounge is full. Zhe is waiting behind the bar —<br>every eye in the room has to stay on the stage. You cannot stop for a moment.')}</p>` : ''}<h3><img src="${A}sheet.png" style="height:38px;vertical-align:middle"> ${st.mem ? T('弹哪一首？', 'Which piece?') : T('选一首曲子', 'Pick a piece')}</h3>
     <div class="chips">${Object.entries(DIFF).map(([k, d]) => `<button class="chip${st.diff === k ? ' on' : ''}" data-d="${k}">${d.n}</button>`).join('')}
       <span style="width:10px"></span>${[[0.75, T('慢速', 'Slow')], [1, T('原速', 'Normal')]].map(([v, n]) => `<button class="chip${st.tempo === v ? ' on' : ''}" data-t="${v}"><img src="${A}metronome.png">${n}</button>`).join('')}</div>
     <div class="songs">${SONGS.map((s) => { const b = best[`${s.id}:${st.diff}:${st.tempo}`]; const c = chart(s, st.tempo);
@@ -503,7 +508,7 @@ function songMenu() {
   pop.querySelectorAll('[data-d]').forEach((b) => b.onclick = () => { st.diff = b.dataset.d; songMenu(); });
   pop.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { st.tempo = +b.dataset.t; songMenu(); });
   pop.querySelectorAll('[data-song]').forEach((b) => b.onclick = () => { pop.remove(); startSong(b.dataset.song); });
-  pop.addEventListener('click', (e) => { if (e.target === pop) menu(); });
+  if (!st.mem) pop.addEventListener('click', (e) => { if (e.target === pop) menu(); });
 }
 function startSong(id) {
   const song = SONG[id], c = chart(song, st.tempo), D = DIFF[st.diff];
@@ -590,6 +595,7 @@ function finishSong() {
   const g = st.game, n = g.notes.length;
   const acc = (g.perfect + g.good * 0.6) / n;
   const stars = acc >= 0.9 && g.miss <= 2 ? 3 : acc >= 0.75 ? 2 : acc >= 0.5 ? 1 : 0;
+  if (st.mem) return memoryEnd(g, stars);
   const coins = stars ? Math.round((n * acc * 0.3 + stars * 4) * (st.tempo < 1 ? 0.7 : 1)) : 0;
   st.coins += coins; lsSet(COIN_KEY, st.coins);
   const cEl = root.querySelector('[data-coins]'); if (cEl) cEl.textContent = st.coins;
@@ -619,6 +625,23 @@ function finishSong() {
     pop.querySelector('[data-a=list]').onclick = () => { pop.remove(); songMenu(); };
   }, stars === 3 ? 1100 : 300);
 }
+
+function memoryEnd(g, stars) {
+  play(stars >= 2 ? 'bell' : 'wrong', { vol: 0.5 });
+  const say = stars === 3 ? T('一曲终了，掌声雷动。整整一个小时，没有一个人往吧台那边看。', 'The piece ends to a roar of applause. For a whole hour, not one person looks toward the bar.')
+    : stars === 2 ? T('弹得不坏。偶尔有人低头喝酒，但没人往吧台那边看。', 'Not bad. Now and then someone looks down at their drink — but no one looks at the bar.')
+    : T('错音一个接一个。台下有几位客人转过头去，看了一眼空着的吧台。', 'Wrong note after wrong note. A few guests turn and glance at the empty bar.');
+  setTimeout(() => {
+    if (!root || st.game !== g) return;
+    const pop = el('div', 'pn-pop');
+    pop.innerHTML = `<div class="pn-card"><h3>${g.song.n}</h3><div class="stars">${[0, 1, 2].map((k) => `<span class="${k < stars ? '' : 'off'}">⭐</span>`).join('')}</div>
+      <p>Perfect ${g.perfect} · Good ${g.good} · Miss ${g.miss}</p><p class="memline">${say}</p>
+      <div style="margin-top:12px;display:flex;justify-content:center"><button class="pn-btn gold" data-a="on">${T('继续回忆', 'Go on remembering')}</button></div></div>`;
+    root.append(pop);
+    pop.querySelector('[data-a=on]').onclick = () => { const done = st.mem.onDone, out = { stars, miss: g.miss, notes: g.notes.length }; closePiano(); done?.(out); };
+  }, 600);
+}
+export const closePianoNow = () => closePiano();
 
 // for testing in the console
 export const _piano = { SONGS, chart, press, release, judgeHit, midiOf, KEYMAP, LABEL, get st() { return st; } };
