@@ -2286,8 +2286,58 @@ const PET_SVG = {
 const PAINTED = ['notebook', 'vision', 'board', 'timeline', 'relive', 'hint', 'menu'];
 for (const id of PAINTED) artReady(`assets/ui/icons/${id}.png`);   // load them now, not on the first double-click
 const petIcon = (id) => (PAINTED.includes(id) && artReady(`assets/ui/icons/${id}.png`) ? `<img src="assets/ui/icons/${id}.png" alt="">` : PET_SVG[id] || ICON[id]);
+// free exploring: her ring holds every minigame on board; she takes you to its room and opens it
+const FREE_GAMES = [
+  { id: 'bar', room: 'lounge', f: () => openBar(), pose: 'present', title: T('调酒', 'Mix drinks'), where: T('星光酒廊 · 阿哲', 'Starlight Lounge · Zhe'),
+    text: T('照着客人的口味调一杯鸡尾酒：倒酒、加冰、摇匀，别洒了。', "Mix a cocktail to each guest's taste: pour, ice, shake — don't spill."),
+    svg: '<path d="M10 10h28L24 26z"/><path d="M24 26v12M16 40h16"/><path d="M30 6l-4 8" stroke="#ff8a7a"/><circle cx="31" cy="14" r="2.5" fill="#ff8a7a" stroke="#ff8a7a"/>' },
+  { id: 'kitchen', room: 'kitchen', f: () => openKitchen(), pose: 'cheer', title: T('下厨', 'Cook'), where: T('船上厨房 · 马可', "Ship's Galley · Marco"),
+    text: T('跟着主厨马可切菜、下锅、装盘，赶在客人等急之前上菜。', 'Chop, fry and plate with chef Marco before the guests get impatient.'),
+    svg: '<path d="M15 22a7 7 0 0 1 3-13 8 8 0 0 1 12 0 7 7 0 0 1 3 13v6H15z"/><path d="M15 33h18v6H15z"/><path d="M21 22v6M27 22v6"/>' },
+  { id: 'harp', room: 'lounge', f: () => openHarp(), pose: 'present', title: T('竖琴', 'Harp'), where: T('星光酒廊 · 晨星号的竖琴', "Starlight Lounge · the Morning Star's harp"),
+    text: T('拨动琴弦，跟着光点弹出一首曲子。', 'Pluck the strings and follow the lights to play a tune.'),
+    svg: '<path d="M12 41V9c10 0 22 9 24 26"/><path d="M12 41h24"/><path d="M18 13v28M24 16v25M30 22v19"/>' },
+  { id: 'piano', room: 'lounge', f: () => openPiano(), pose: 'cheer', title: T('钢琴', 'Piano'), where: T('星光酒廊 · 三角钢琴', 'Starlight Lounge · grand piano'),
+    text: T('音符落下时按对琴键，弹完一整首拿星星。', 'Hit the keys as the notes fall and earn stars for the whole song.'),
+    svg: '<rect x="6" y="14" width="36" height="22" rx="2"/><path d="M12 14v22M18 14v22M24 14v22M30 14v22M36 14v22"/><path d="M15 14v12M21 14v12M33 14v12" stroke-width="4.5"/>' },
+  { id: 'waiter', room: 'dining', f: () => openWaiter(), pose: 'present', title: T('服务生', 'Wait tables'), where: T('金色穹顶餐厅', 'Golden Dome Restaurant'),
+    text: T('端着托盘穿梭在餐桌之间，把菜准确送到每位客人面前。', 'Carry your tray between the tables and bring every guest the right dish.'),
+    svg: '<path d="M9 31a15 15 0 0 1 30 0z"/><path d="M6 35h36"/><path d="M24 12v4"/><circle cx="24" cy="10" r="2" fill="#ffd56e"/>' },
+  { id: 'spa', room: 'spa', f: () => openSpa(), pose: 'wave', title: T('SPA 护理', 'Spa facial'), where: T('SPA 水疗中心', 'SPA & Wellness'),
+    text: T('给客人做一次面部护理：清洁、敷面膜、按摩，动作要轻。', 'Give a guest a facial: cleanse, mask, massage — gently.'),
+    svg: '<path d="M24 38c-6-4-8-10-8-16 4 1 7 4 8 8 1-4 4-7 8-8 0 6-2 12-8 16z"/><path d="M24 30c-2-6-2-12 0-18 2 6 2 12 0 18z"/><path d="M8 40h32"/>' },
+  { id: 'tidy', room: 'suite', f: () => openTidy({ owner: null }), pose: 'write', title: T('整理套房', 'Tidy a suite'), where: T('海景阳台套房', 'Sea-View Balcony Suite'),
+    text: T('把散落的东西放回原位，让套房恢复整洁。', 'Put everything back where it belongs and make the suite spotless.'),
+    svg: '<path d="M10 22h28l-3 18H13z"/><path d="M8 22h32"/><path d="M17 22l5-12M31 22l-5-12"/><path d="M18 29v6M24 29v6M30 29v6"/>' },
+  { id: 'safe', room: 'suite_owner', f: () => openSafe(), pose: 'magnify', title: T('开保险箱', 'Crack the safe'), where: T('船东套房', "Owner's Suite"),
+    text: T('转动密码盘，听着咔哒声找出密码。', 'Turn the dial and listen for the clicks to find the code.'),
+    svg: '<rect x="8" y="8" width="32" height="32" rx="3"/><circle cx="24" cy="24" r="8"/><path d="M24 16v3M24 29v3M16 24h3M29 24h3"/><path d="M24 24l4-4" stroke="#ff8a7a"/>' },
+  { id: 'helm', room: 'bridge', f: () => openHelm(), pose: 'swim', title: T('驾驶游轮', 'Steer the ship'), where: T('观景驾驶台', 'Bridge'),
+    text: T('握住舵轮驾驶梦幻号，绕开礁石和浮冰。', 'Take the wheel of the Dreamship and steer clear of rocks and ice.'),
+    svg: '<circle cx="24" cy="24" r="12"/><circle cx="24" cy="24" r="3.5"/><path d="M24 6v8M24 34v8M6 24h8M34 24h8M11 11l6 6M31 31l6 6M37 11l-6 6M17 31l-6 6"/>' },
+];
+let petTrip = false;
+async function freeGo(g) {
+  if (petTrip) return;
+  const here = api.roomId?.();
+  if (here !== g.room) {
+    petTrip = true;
+    try { await api.goRoom(g.room); } finally { petTrip = false; }
+    await new Promise((r) => setTimeout(r, 450));
+  }
+  if (!hooks.active && !hooks.modal()) g.f();
+}
+function freeItems() {
+  const here = api.roomId?.();
+  return FREE_GAMES.map((g) => ({
+    id: g.id, icon: GOLD(g.svg), title: g.title, pose: g.pose,
+    text: g.text + `<br><small>📍 ${g.where}${here === g.room ? T(' · 就在这里', ' · right here') : ''}</small>`,
+    line: here === g.room ? T(`${g.title}，开始！`, `${g.title} — let's go!`) : T('跟我来！我带你过去～', "Follow me! I'll take you there!"),
+    f: () => freeGo(g),
+  }));
+}
 function petItems() {
-  if (!S) return [];
+  if (!(hooks.active && S)) return freeItems();
   return hudTools().map((t) => {
     const [pose, line] = PET_ACT[t.id] || ['idle', ''];
     const none = t.id === 'hint' && !(S.hints > 0);
@@ -2295,7 +2345,13 @@ function petItems() {
   });
 }
 function petLines() {
-  if (!S) return [];
+  if (!(hooks.active && S)) return [
+    T('双击我，船上的小游戏都在这儿！', 'Double-click me — every game on board is here!'),
+    T('想去酒廊听竖琴吗？', 'Fancy the harp in the lounge?'),
+    T('厨房的马可今天心情很好哦。', 'Marco in the galley is in a great mood today.'),
+    T('驾驶台可以亲手开船！', 'On the bridge you can steer the ship yourself!'),
+    T('按 W 可以换天气～', 'Press W to change the weather!'),
+  ];
   const o = objectives().find((x) => !x.d);
   return [
     o ? T(`下一步：${o.t}`, `Next: ${o.t}`) : chapterDone() ? T('这一章搞定了！去下一章吧～', 'This chapter is done — on to the next!') : '',
@@ -2307,7 +2363,8 @@ function petLines() {
   ].filter(Boolean);
 }
 function petHidden() {
-  if (open.size || VN.busy || RP.on || UI.title) return true;
+  if (open.size || VN.busy || RP.on || UI.title || petTrip) return true;
+  if (!(hooks.active && S) && document.body.classList.contains('inspecting')) return true;
   if (barOpen() || kitchenOpen() || harpOpen() || waiterOpen() || spaOpen() || tidyOpen() || safeOpen() || pianoOpen() || helmOpen() || sneakOpen() || actOpen()) return true;
   if (document.getElementById('fade')?.classList.contains('on')) return true;
   const ld = document.getElementById('loader'); if (ld && +getComputedStyle(ld).opacity > 0.05) return true;
@@ -2316,7 +2373,7 @@ function petHidden() {
 // shows or hides her, and reacts to what changed since last time (new clue, deduction, suspicion…)
 function petTick() {
   if (!pet) return;
-  const on = !!(hooks.active && S) && !petHidden();
+  const on = !petHidden();
   pet.setVisible(on);
   if (!(hooks.active && S)) { petSeen = null; return; }
   const now = { ch: S.ch, clues: S.clues.length, ded: (S.deduce || []).length, sus: covering() ? suspicion() : 0, done: chapterDone() };
@@ -2408,9 +2465,13 @@ function mysterySteps() {
       text: T('点这个问号，随时重看引导。现在，去和乘客们聊聊吧。', 'Click this question mark to replay the tour. Now go and talk to the passengers.') },
   ].filter(Boolean);
 }
+const freePetStep = () => ({ at: '.pt.on .pt-body', side: 'l', icon: '<img src="assets/ui/pet/wave.png" alt="" style="object-fit:contain">', title: T('小珍珠 · 你的向导', 'Pearl · your guide'),
+  text: T('<b>双击她</b>，船上所有小游戏会围成一圈：调酒、下厨、竖琴、钢琴、服务生、SPA、整理套房、开保险箱、驾驶游轮。点一个，她就游在前面带你过去，直接开玩。<br><small>单击她会和你打招呼，按住可以拖到任何地方。</small>',
+    '<b>Double-click her</b> and every game on board pops out in a ring: drinks, cooking, harp, piano, waiting tables, the spa, tidying, the safe and the ship’s wheel. Pick one and she swims ahead to take you there.<br><small>Click her to say hi; drag her anywhere.</small>') });
 const freeSteps = () => [
   { title: T('嗨，欢迎来到梦幻之星号！', 'Hi, welcome to the Dream Star!'), icon: '🚢',
     text: T('我是小海鸥，船上的向导。自由游览没有任务，也没有时间限制——想去哪儿就去哪儿。', "I'm Gull, your guide. Free exploring has no tasks and no clock — go wherever you like.") },
+  freePetStep(),
   { at: '#st-mode', icon: '🔀', title: T('模式切换', 'Modes'),
     text: T('「自由游览」和「剧情探案」随时切换；EN / 中 切换语言；? 再看一遍引导。', 'Switch between Explore and Mystery at any time; EN / 中 changes the language; ? replays this tour.') },
   { at: '#status', icon: '☀️', title: T('天气与航程', 'Weather and distance'), key: 'W',
@@ -2428,7 +2489,7 @@ const roomSteps = () => [
   { at: '#exit-room', icon: '⛵', title: T('返回游轮', 'Back to the voyage'), key: 'Esc', text: T('回到海上，从外面看整艘船。', 'Back out to sea, to see the whole ship.') },
   !tourSeen('mystery') && { at: '#roomhud .keys', icon: '🎮', title: T('走动和环顾', 'Moving around'), text: T('W S 前进后退，A D 转身，按住 Shift 奔跑；拖动鼠标环顾四周。', 'W S to walk, A D to turn, hold Shift to run; drag the mouse to look around.') },
   { icon: '🎲', title: T('船上的小游戏', 'Games on board'), last: T('去逛逛！', 'Go explore!'),
-    text: T('走近乘客按 E 打招呼。吧台的阿哲教你调酒，厨房的马可教你下厨，酒廊有钢琴和竖琴，还有 SPA、驾驶台……到处走走找找吧。', 'Walk up to someone and press E. Zhe at the bar teaches cocktails, Marco lets you cook, the lounge has a piano and a harp, and there is a spa, the bridge… go and find them.') },
+    text: T('双击小珍珠可以直接挑一个小游戏。也可以自己走走：走近乘客按 E 打招呼。吧台的阿哲教你调酒，厨房的马可教你下厨，酒廊有钢琴和竖琴，还有 SPA、驾驶台……到处走走找找吧。', 'Double-click Pearl to pick a game straight away — or wander: walk up to someone and press E. Zhe at the bar teaches cocktails, Marco lets you cook, the lounge has a piano and a harp, and there is a spa, the bridge… go and find them.') },
 ].filter(Boolean);
 
 let tourCalm = 0;
@@ -2452,8 +2513,9 @@ function tourTick() {
       if (st && !tourSeen('tool:' + id)) { pet?.react('cheer', T(`新工具：${st.title}！`, `New tool: ${st.title}!`)); runTour('tool:' + id, [st], { guide: 'mystery' }); return; }
     }
   } else if (!UI.title) {
-    if (inRoom) { if (!tourSeen('room')) runTour('room', roomSteps(), { guide: 'free' }); }
-    else if (!tourSeen('free') && !document.body.classList.contains('inspecting')) runTour('free', freeSteps(), { guide: 'free' });
+    if (inRoom) { if (!tourSeen('room')) { runTour('room', roomSteps(), { guide: 'free' }); return; } }
+    else if (!tourSeen('free') && !document.body.classList.contains('inspecting')) { runTour('free', freeSteps(), { guide: 'free', onDone: () => tourMark('pet:free') }); return; }
+    if (tourSeen('free') && !tourSeen('pet:free') && document.querySelector('.pt.on')) runTour('pet:free', [freePetStep()], { guide: 'free' });
   }
 }
 // the full tour already introduced every tool on the HUD: don't announce those again later
@@ -2462,7 +2524,7 @@ function replayTour() {
   const inRoom = document.body.classList.contains('in-room');
   if (hooks.active && S) { if (inRoom) runTour('mystery', mysterySteps(), { guide: 'mystery', onDone: toolsShown }); else toast(T('进入船舱后才能看探案引导', 'The tour starts once you are inside the ship')); }
   else if (inRoom) { tourReset(['room']); runTour('room', roomSteps(), { guide: 'free' }); }
-  else runTour('free', freeSteps(), { guide: 'free' });
+  else runTour('free', freeSteps(), { guide: 'free', onDone: () => tourMark('pet:free') });
 }
 
 function closeTitle() { if (UI.title) { open.delete(UI.title); UI.title.remove(); UI.title = null; } }
@@ -2559,7 +2621,12 @@ export function initStory(a) {
   UI.mode = el('div'); UI.mode.id = 'st-mode'; document.body.append(UI.mode); drawMode();
   UI.goal = el('div'); UI.goal.id = 'st-goal'; UI.goal.style.display = 'none'; UI.goal.onclick = () => { if (S && !open.size) brief(); }; document.body.append(UI.goal);
   setInterval(tourTick, 1200);
-  pet = createPet({ items: petItems, idleLines: petLines });
+  pet = createPet({ items: petItems, idleLines: petLines, clickLines: () => (hooks.active && S ? null : [
+    ['wave', T('嗨～双击我，带你去玩小游戏！', "Hi! Double-click me and I'll take you to a game!")],
+    ['cheer', T('今天的海风好舒服～', 'What a lovely sea breeze today!')],
+    ['swim', T('这艘船我熟，想去哪儿都行！', 'I know this ship by heart — anywhere you like!')],
+    ['surprise', T('哇！别突然戳我啦！', "Eek! Don't poke me like that!")],
+  ]) });
   setInterval(petTick, 400);
   let ticks = 0;
   setInterval(() => {

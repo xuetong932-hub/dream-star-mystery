@@ -32,10 +32,10 @@ const S = {
   wake: () => sfx((t) => tone(t, 0.25, { f: 440, f2: 1100, type: 'triangle', vol: 0.07 })),
 };
 
-export function createPet({ items, idleLines }) {
+export function createPet({ items, idleLines, clickLines }) {
   const root = document.createElement('div');
   root.className = 'pt';
-  root.innerHTML = `<div class="pt-glow"></div><div class="pt-body" title="${T('双击打开探案工具 · 拖动可以移动', 'Double-click for your tools · drag to move')}"><div class="pt-flip"><img class="pt-img" alt="" draggable="false"></div></div><div class="pt-say"></div>`;
+  root.innerHTML = `<div class="pt-glow"></div><div class="pt-body" title="${T('双击打开工具环 · 拖动可以移动', 'Double-click to open her ring · drag to move')}"><div class="pt-flip"><img class="pt-img" alt="" draggable="false"></div></div><div class="pt-say"></div>`;
   document.body.append(root);
   const body = root.querySelector('.pt-body'), flip = root.querySelector('.pt-flip'), img = root.querySelector('.pt-img'), bubble = root.querySelector('.pt-say');
   const K = () => (innerHeight < 700 ? 0.33 : 0.4);          // on-screen px per source px
@@ -147,13 +147,14 @@ export function createPet({ items, idleLines }) {
       clicks = 0;
       if (asleep) { wake(); return; }
       if (ring) return;
-      const pick = [
+      const pick = clickLines?.() || [
         ['wave', T('嗨～双击我，探案工具都在我这儿！', 'Hi! Double-click me — all your tools are right here!')],
         ['think', T('嗯……这艘船上，到底谁在说谎呢？', 'Hmm… who on this ship is lying?')],
         ['magnify', T('让我仔细瞧瞧……', 'Let me take a closer look…')],
         ['surprise', T('哇！别突然戳我啦！', "Eek! Don't poke me like that!")],
-      ][Math.floor(Math.random() * 4)];
-      react(pick[0], pick[1]);
+      ];
+      const [p, l] = pick[Math.floor(Math.random() * pick.length)];
+      react(p, l);
     }, 260);
   };
   body.addEventListener('pointerup', up); body.addEventListener('pointercancel', up);
