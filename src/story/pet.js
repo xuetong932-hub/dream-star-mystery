@@ -32,7 +32,7 @@ const S = {
   wake: () => sfx((t) => tone(t, 0.25, { f: 440, f2: 1100, type: 'triangle', vol: 0.07 })),
 };
 
-export function createPet({ items, idleLines, clickLines }) {
+export function createPet({ items, idleLines, clickLines, onClick }) {
   const root = document.createElement('div');
   root.className = 'pt';
   root.innerHTML = `<div class="pt-glow"></div><div class="pt-body" title="${T('双击打开工具环 · 拖动可以移动', 'Double-click to open her ring · drag to move')}"><div class="pt-flip"><img class="pt-img" alt="" draggable="false"></div></div><div class="pt-say"></div>`;
@@ -69,9 +69,17 @@ export function createPet({ items, idleLines, clickLines }) {
   setPose('idle');
 
   // ---------- speech bubble ----------
+  // keep the bubble inside the window when she sits near an edge
+  const fit = () => {
+    bubble.style.marginLeft = '0px';
+    const r = bubble.getBoundingClientRect(), w = r.width / 0.9 + 12;   // measured mid-pop at 0.9 scale
+    const cx = r.left + r.width / 2, L = cx - w / 2, R = cx + w / 2;
+    const dx = R > innerWidth ? innerWidth - R : L < 0 ? -L : 0;
+    bubble.style.marginLeft = dx + 'px'; bubble.style.setProperty('--ax', -dx + 'px');   // the tail still points at her
+  };
   const say = (text, ms = 2600) => {
-    if (!text) return;
-    bubble.innerHTML = text; bubble.classList.remove('on'); void bubble.offsetWidth; bubble.classList.add('on');
+    if (!text || bubble.classList.contains('asking')) return;
+    bubble.innerHTML = text; bubble.classList.remove('on'); void bubble.offsetWidth; bubble.classList.add('on'); fit();
     S.talk(); clearTimeout(sayT); sayT = setTimeout(() => bubble.classList.remove('on'), ms);
   };
 
@@ -145,6 +153,7 @@ export function createPet({ items, idleLines, clickLines }) {
     if (++clicks === 2) { clearTimeout(clickT); clicks = 0; if (asleep) wake(false); ring ? close() : open(); return; }
     clickT = setTimeout(() => {
       clicks = 0;
+      if (onClick?.()) return;
       if (asleep) { wake(); return; }
       if (ring) return;
       const pick = clickLines?.() || [
@@ -241,12 +250,38 @@ export function createPet({ items, idleLines, clickLines }) {
     }
   }, 1000);
 
+  // a question with answer buttons in her bubble; it stays until answered
+  const ask = (text, opts) => {
+    lastAct = performance.now(); if (asleep) wake(false);
+    setPose('present');
+    clearTimeout(sayT);
+    bubble.innerHTML = `${text}<div class="pt-ask">${opts.map((o, i) => `<button data-i="${i}">${o.label}</button>`).join('')}</div>`;
+    bubble.classList.remove('on'); void bubble.offsetWidth; bubble.classList.add('on', 'asking'); fit();
+    S.talk(); fx('star', '✦', 3, 40);
+    bubble.querySelectorAll('button').forEach((b) => {
+      b.onpointerdown = (e) => e.stopPropagation();
+      b.onclick = (e) => { e.stopPropagation(); bubble.classList.remove('asking', 'on'); S.pick(); opts[+b.dataset.i].f(); };
+    });
+  };
+  // reading the chapter opening aloud: notebook pose, little sound waves, above the card
+  let readT = 0;
+  const setReading = (on) => {
+    root.classList.toggle('reading', on); clearInterval(readT);
+    if (on) {
+      lastAct = performance.now(); if (asleep) wake(false);
+      setPose('write');
+      bubble.classList.remove('on');
+      readT = setInterval(() => fx('note', Math.random() < 0.5 ? '♪' : '♫', 1, 20), 900);
+    } else setPose('idle');
+  };
+
   return {
-    el: root,
+    el: root, ask, setReading,
     setVisible(v) {
       if (v === visible) return;
       visible = v; root.classList.toggle("on", v); if (v) place();
       if (!v) { close(true); bubble.classList.remove('on'); }
+      else if (bubble.classList.contains('asking')) { bubble.classList.add('on'); fit(); }   // the question waits for you
     },
     open, close: () => close(), ringOpen: () => !!ring,
     react, say,
@@ -258,7 +293,14 @@ const NAVY = 'linear-gradient(180deg,rgba(16,22,40,.96),rgba(7,10,20,.96))';
 export const PET_CSS = `
 .pt{position:fixed;z-index:44;width:0;height:0;pointer-events:none;opacity:0;transition:opacity .35s}
 .pt.on{opacity:1}
-.pt.ringed{z-index:201}.pt.ringed,.pt.back{transition:opacity .35s,left .42s cubic-bezier(.3,1.2,.5,1),top .42s cubic-bezier(.3,1.2,.5,1)}
+.pt.ringed{z-index:201}.pt.reading{z-index:120}
+.pt.reading .pt-body{animation-duration:2.4s;filter:drop-shadow(0 0 12px rgba(140,230,255,.7))}
+.pt-fx.note{color:#bfe8ff;font:700 18px/1 Georgia,serif;text-shadow:0 0 6px #4aa8d8;animation:ptZ 2s ease-out forwards;left:-40px!important;top:-60px!important}
+.pt-say.asking{pointer-events:auto;max-width:240px}
+.pt-ask{display:flex;gap:8px;margin-top:8px;justify-content:center}
+.pt-ask button{flex:1;padding:6px 10px;border-radius:9px;border:2px solid #7fd3e8;background:#e9f9ff;color:#1d4a63;font:600 13px/1.2 "Microsoft YaHei",system-ui,sans-serif;cursor:pointer;transition:transform .15s,background .15s}
+.pt-ask button:first-child{background:#7fd3e8;color:#fff;border-color:#5bbfd8}
+.pt-ask button:hover{transform:translateY(-2px) scale(1.04)}.pt.ringed,.pt.back{transition:opacity .35s,left .42s cubic-bezier(.3,1.2,.5,1),top .42s cubic-bezier(.3,1.2,.5,1)}
 .pt.on .pt-body{pointer-events:auto}
 .pt-body{position:absolute;left:-70px;top:-80px;width:140px;height:150px;cursor:grab;touch-action:none;animation:ptFloat 3.4s ease-in-out infinite;transform-origin:50% 90%}
 .pt.drag .pt-body{cursor:grabbing;animation:none;transform:rotate(-4deg)}
@@ -275,7 +317,7 @@ export const PET_CSS = `
 @keyframes ptLand{0%{transform:translateY(-14px) scale(.92,1.08)}50%{transform:translateY(3px) scale(1.08,.92)}100%{transform:none}}
 .pt-say{position:absolute;bottom:78px;left:50%;transform:translate(-50%,6px) scale(.9);width:max-content;max-width:220px;padding:8px 13px;border-radius:14px;background:#fffaf0;color:#2a2440;border:2px solid #7fd3e8;
   font:13.5px/1.5 "Microsoft YaHei","PingFang SC",system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,30,60,.35);opacity:0;transition:opacity .2s,transform .25s cubic-bezier(.3,1.6,.5,1);pointer-events:none}
-.pt-say::after{content:'';position:absolute;left:50%;bottom:-8px;margin-left:-7px;border:7px solid transparent;border-top-color:#7fd3e8;border-bottom:0}
+.pt-say::after{content:'';position:absolute;left:calc(50% + var(--ax, 0px));bottom:-8px;margin-left:-7px;border:7px solid transparent;border-top-color:#7fd3e8;border-bottom:0}
 .pt-say.on{opacity:1;transform:translate(-50%,0) scale(1)}
 .pt.ringed .pt-say{bottom:96px}
 .pt-fx{position:absolute;pointer-events:none;font-style:normal}

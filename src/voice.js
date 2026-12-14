@@ -43,6 +43,9 @@ function syllable(key) {
 
 let player = null;
 const duck = (on) => { if (window.__music) window.__music.duck = on ? 0.4 : 1; };
+// for the pet's narration (story/narrate.js): same 人声 slider, same music ducking
+export const voiceLevel = () => level();
+export const duckMusic = (on) => duck(on);
 export function stop() { if (player) { player.pause(); player.onended = null; player = null; } duck(false); }
 
 // Called when a character's line starts. Returns true when a recorded line

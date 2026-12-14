@@ -12,6 +12,7 @@ import { T, EN, LANG, setLang } from '../i18n.js';
 import { play, synth } from '../sfx.js';
 import { runTour, tourOpen, tourSeen, tourReset, tourMark, artReady, TOUR_CSS } from './tour.js';
 import { createPet, PET_CSS } from './pet.js';
+import { narrate, stopNarrate, narrating, narratePref, setNarratePref } from './narrate.js';
 import { speak, murmur, stop as stopVoice } from '../voice.js';
 import { COVER, OWN_CASE, EXPOSED, SUS_MAX, COVER_ENDINGS, COVER_EPILOGUE, DID, CRIME, SEARCH } from './cover.js';
 import { BOTTLE_INITIAL, AUTO_CLUES } from './roles_extra.js';
@@ -1602,8 +1603,12 @@ function brief() {
   o.innerHTML = `<div class="bk"></div><div class="bc">${h}<button class="st-b go ok">${T('我明白了', 'Got it')}</button></div>`;
   document.body.append(o); open.add(o);
   setTimeout(() => o.classList.add('on'), 40);
+  const rk = `${S.prof}:${S.ch}`;
+  if (!coverRead.has(rk)) { coverRead.add(rk); const cl = coverLines(); if (cl.length) setTimeout(() => readAloud(cl), 500); }
   const close = () => {
     o._close = null;
+    stopNarrate();
+    if (narratePref() == null) setTimeout(askNarrate, 1600);   // the first time: 以后都由我来念吗？
     refreshHud();
     const card = o.querySelector('.bc'), a = card.getBoundingClientRect(), b = (UI.clock.querySelector('.chp') || UI.clock).getBoundingClientRect();
     const sc = Math.max(0.15, b.width / a.width);                        // fly into the goal panel in the corner
@@ -1652,7 +1657,9 @@ function playChapter(n) {
   if (n === 6) setTimeout(() => synth('kraken'), 1200);
   if (n === 2 || n === 7) setTimeout(() => synth('horn'), 600);
   const cp = clockParts();
+  setTimeout(() => readAloud(storyLines(n)), 700);   // 小珍珠 reads the opening (always the first time)
   card({ kicker: `${C.zone} · ${T(`航行第 ${cp.day} 天`, `Voyage day ${cp.day}`)} ${dateTxt(cp)} ${cp.hm}`, title: C.title, body: C.story, note: `${T('目标：', 'Goal: ')}${C.goal}`, cls: C.blackout ? 'blackout' : '', button: T('开始调查', 'Start investigating') }, () => {
+    stopNarrate();
     api.setShipX(C.shipX);
     api.setWeather(C.weather);
     if (n === 2 && S.prof === 'captain' && !have('legend')) S.clues.push('legend');
@@ -2227,7 +2234,7 @@ function refreshHud() {
 // The tools on the HUD, drawn as round badges; hover (or focus) for the name, key and what it does.
 // Their pictures are assets/ui/icons/<id>.png (prompts in 设计/新手引导与图标_提示词.md); until a
 // picture exists the badge shows the emoji.
-const ICON = { notebook: '📒', vision: '👁', board: '🧩', timeline: '🕰', relive: '🎞', hint: '💡', menu: '☰', map: '🗺', guide: '❓' };
+const ICON = { notebook: '📒', vision: '👁', board: '🧩', timeline: '🕰', relive: '🎞', hint: '💡', menu: '☰', map: '🗺', guide: '❓', voice: '🎙' };
 function iconArt(id) {
   const src = `assets/ui/icons/${id}.png`;
   return artReady(src, () => refreshHud()) ? `<img src="${src}" alt="">` : `<i>${ICON[id]}</i>`;
@@ -2249,11 +2256,79 @@ function hudTools() {
       text: T('卡住了？告诉你本章还差哪几件事。每完成一章得到 1 次。', 'Stuck? Shows what is still left in this chapter. You earn 1 for every chapter you finish.') },
     document.body.classList.contains('in-room') && { id: 'map', f: () => document.getElementById('open-map')?.click(), key: 'M', title: T('船舱地图', 'Deck map'),
       text: T('整艘船的平面图。点一个舱室就能直接过去。', 'The whole ship on one page. Click a room to go straight there.') },
+    { id: 'voice', f: () => { const on = narratePref() !== 'on'; setNarratePref(on ? 'on' : 'off'); setTimeout(() => petSpeak(on ? NARR.on() : NARR.off(), on ? 'cheer' : 'wave'), 420); },
+      title: narratePref() === 'on' ? T('朗读：开', 'Reading: on') : T('朗读：关', 'Reading: off'),
+      text: T('每章开头，由小珍珠念出故事背景、目标和你要处理的事。音量跟随「人声」。点一下切换开关。', 'At the start of each chapter Pearl reads out the story, the goal and what you must deal with. Volume follows the Voices slider. Click to switch.') },
     { id: 'guide', f: () => replayTour(), title: T('新手引导', 'Guided tour'),
       text: T('再看一遍探案引导：每样工具是做什么的。', 'Play the tour again: what each tool is for.') },
     { id: 'menu', f: () => showTitle(), title: T('菜单', 'Menu'),
       text: T('回到标题画面：继续、重新开始或切换到自由游览。进度会自动保存。', 'Back to the title screen: resume, start over or explore freely. Progress saves automatically.') },
   ].filter(Boolean);
+}
+
+// ---------- 小珍珠 reads the chapter openings (narrate.js; audio made by tools/pet_voice.py) ----------
+const plain = (x) => String(x || '').replace(/<br\s*\/?>/gi, T('，', ', ')).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+function storyLines(n) { const C = CHAPTERS[n]; return [C.title, ...C.story.map(plain), T('目标：', 'Goal: ') + plain(C.goal)]; }
+const susLine = (v) => (v < EXPOSED ? T(`现在的嫌疑是 ${v}，到 ${EXPOSED} 就会在终章被当众识破。`, `Suspicion is ${v} now. At ${EXPOSED} you will be exposed at the showdown.`)
+  : T(`现在的嫌疑已经是 ${v} 了——这样下去，终章会被当众识破。快想办法！`, `Suspicion is already ${v} — at this rate you will be exposed at the showdown. Do something, quickly!`));
+// times as she says them: 01:10 → 1点10分 / 1:10 a.m.
+const sayTime = (hm) => { const [h, m] = hm.split(':').map(Number); return T(`${h}点${m ? `${m}分` : '整'}`, `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'a.m.' : 'p.m.'}`); };
+// what the briefing says about covering your tracks; all = every line it could ever say (for making the audio)
+function coverLines(all = false) {
+  if (!covering()) return [];
+  const c = COV(), out = [T('你做过的事。', 'What you did.'), plain(DID[S.prof])];
+  const ev = Object.keys(c.evidence).filter((id) => activeCh(id) <= S.ch && (all || (!tampered(id) && !lost(id))));
+  const wit = Object.keys(c.witnesses).filter((k) => all || !swayed(k));
+  if (ev.length || wit.length) out.push(T('对你不利的地方，每漏掉一处，嫌疑加一。', 'What points at you. Each one you miss: suspicion plus one.'));
+  for (const id of ev) {
+    const hm = sayTime(clockParts(deadline(id)).hm);
+    out.push(T(`${hm}之前，${placeOf(id)}：${CLUES[id].name}。${plain(c.evidence[id].act)}`, `Before ${hm}, ${placeOf(id)}: ${CLUES[id].name}. ${plain(c.evidence[id].act)}`));
+  }
+  for (const k of wit) out.push(T(`${who(k)}：${plain(c.witnesses[k].why)}——去找对方谈谈，把话圆过去。`, `${who(k)}: ${plain(c.witnesses[k].why)} — go and talk them round.`));
+  const sr = SRX();
+  if (sr && S.ch >= sr.ch && (all || !searched())) out.push(T(`${plain(sr.who)}${sayTime(sr.at[1])}之前，回到${SUITES[sr.suite].name}，在书桌前按 E，三分钟内把 ${sr.items.length} 件证物扔出舷窗。`,
+    `${plain(sr.who)} Before ${sayTime(sr.at[1])}, go back to ${SUITES[sr.suite].name} and press E at the desk: three minutes to throw the ${sr.items.length} pieces of evidence out of the porthole.`));
+  if (all || pendingProbes().length) out.push(T('有人对你起了疑心，会主动来找你问话。挑一个巧妙的回答就能圆过去。', 'Someone suspects you and will come to question you. A clever answer will smooth it over.'));
+  out.push(T('好感能救你：好感够高的人，会在终章替你说话。', 'Friends can save you: people who like you enough will speak up for you at the showdown.'));
+  if (!all) out.push(susLine(suspicion()));
+  return out;
+}
+const NARR = {
+  ask: () => T('以后每一章的开场，都由我来念给你听吗？', 'Shall I read every chapter opening to you from now on?'),
+  yes: () => T('好嘞！以后每章开头，我都念给你听。', "Lovely! I'll read every chapter opening to you."),
+  no: () => T('好的。想听的时候，双击我打开朗读就行。', 'All right. Double-click me and switch reading on whenever you like.'),
+  on: () => T('朗读打开啦，下一章开始我来念。', "Reading's on — I'll start with the next chapter."),
+  off: () => T('朗读关掉了。', 'Reading is off.'),
+};
+const coverRead = new Set();
+// she reads when you said yes, or the very first time (before you have been asked)
+function readAloud(lines, force = false) {
+  const pref = narratePref();
+  if (!force && pref === 'off') return;
+  narrate(lines, { onStart: () => pet?.setReading(true), onEnd: () => pet?.setReading(false) });
+}
+const petSpeak = (line, pose = 'wave', ms = 2600) => { pet?.react(pose, line, ms); narrate([line]); };
+function askNarrate() {
+  if (!pet || narratePref() != null || !(hooks.active && S)) return;
+  narrate([NARR.ask()]);
+  pet.ask(NARR.ask(), [
+    { label: T('好呀', 'Yes please'), f: () => { setNarratePref('on'); petSpeak(NARR.yes(), 'cheer'); } },
+    { label: T('不用了', 'No thanks'), f: () => { setNarratePref('off'); petSpeak(NARR.no(), 'wave', 3200); } },
+  ]);
+}
+// every sentence she may ever read, in the current language: tools/pet_voice.py turns these into audio
+export function petScript() {
+  const keep = S, out = new Set(Object.values(NARR).map((f) => f()));
+  try {
+    for (let n = 0; n < CHAPTERS.length; n++) if (CHAPTERS[n]) storyLines(n).forEach((x) => out.add(x));
+    for (const prof of Object.keys(PROFESSIONS)) for (let ch = 1; ch < CHAPTERS.length; ch++) {
+      if (!CHAPTERS[ch]) continue;
+      S = { prof, ch, flags: {}, clues: [], testimonies: [], deduce: [], clock: 0 };
+      coverLines(true).forEach((x) => out.add(x));
+    }
+    for (let v = 0; v <= SUS_MAX + 3; v++) out.add(susLine(v));
+  } finally { S = keep; }
+  return [...out].filter(Boolean);
 }
 
 // ---------- the pet (小珍珠): she holds the tools; see pet.js ----------
@@ -2267,6 +2342,7 @@ const PET_ACT = {
   hint: ['present', T('给你一点小提示～', 'Here is a little hint!')],
   map: ['swim', T('想去哪儿？我带路！', 'Where to? Follow me!')],
   guide: ['wave', T('我再给你讲一遍～', "I'll show you again!")],
+  voice: ['write', ''],
   menu: ['wave', T('要歇一会儿吗？', 'Taking a break?')],
 };
 // ring icons: the painted badge when it has loaded, else a bright gold line drawing (map and guide
@@ -2281,6 +2357,7 @@ const PET_SVG = {
   hint: GOLD('<path d="M17 30c-3-3-5-6-5-10a12 12 0 0 1 24 0c0 4-2 7-5 10v4H17z"/><path d="M19 39h10M21 43h6"/><path d="M24 20v6"/>'),
   menu: GOLD('<path d="M12 15h24M12 24h24M12 33h24"/>'),
   map: GOLD('<path d="M6 12l11-4 14 4 11-4v28l-11 4-14-4-11 4z"/><path d="M17 8v28M31 12v28"/><path d="M21 22l3 3 4-5" stroke="#ff8a7a"/>'),
+  voice: GOLD('<rect x="18" y="6" width="12" height="22" rx="6"/><path d="M12 22a12 12 0 0 0 24 0"/><path d="M24 34v8M17 42h14"/>'),
   guide: GOLD('<circle cx="24" cy="24" r="17"/><path d="M19 19a5 5 0 1 1 7 4.6c-1.3.6-2 1.6-2 3V28"/><circle cx="24" cy="34" r="1.6" fill="#ffd56e"/>'),
 };
 const PAINTED = ['notebook', 'vision', 'board', 'timeline', 'relive', 'hint', 'menu'];
@@ -2363,7 +2440,9 @@ function petLines() {
   ].filter(Boolean);
 }
 function petHidden() {
+  if (narrating() && hooks.active && S) return false;   // she is reading the card to you
   if (open.size || VN.busy || RP.on || UI.title || petTrip) return true;
+  if (document.querySelector('.st-comic')) return true;   // comics fill the screen
   if (!(hooks.active && S) && document.body.classList.contains('inspecting')) return true;
   if (barOpen() || kitchenOpen() || harpOpen() || waiterOpen() || spaOpen() || tidyOpen() || safeOpen() || pianoOpen() || helmOpen() || sneakOpen() || actOpen()) return true;
   if (document.getElementById('fade')?.classList.contains('on')) return true;
@@ -2621,7 +2700,7 @@ export function initStory(a) {
   UI.mode = el('div'); UI.mode.id = 'st-mode'; document.body.append(UI.mode); drawMode();
   UI.goal = el('div'); UI.goal.id = 'st-goal'; UI.goal.style.display = 'none'; UI.goal.onclick = () => { if (S && !open.size) brief(); }; document.body.append(UI.goal);
   setInterval(tourTick, 1200);
-  pet = createPet({ items: petItems, idleLines: petLines, clickLines: () => (hooks.active && S ? null : [
+  pet = createPet({ onClick: () => { if (narrating()) { stopNarrate(); return true; } return false; }, items: petItems, idleLines: petLines, clickLines: () => (hooks.active && S ? null : [
     ['wave', T('嗨～双击我，带你去玩小游戏！', "Hi! Double-click me and I'll take you to a game!")],
     ['cheer', T('今天的海风好舒服～', 'What a lovely sea breeze today!')],
     ['swim', T('这艘船我熟，想去哪儿都行！', 'I know this ship by heart — anywhere you like!')],
