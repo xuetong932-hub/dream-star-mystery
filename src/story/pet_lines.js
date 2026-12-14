@@ -9,7 +9,7 @@ export const PET_LINES = {
   "第一章 登船夜宴": "p06d0e384c2",
   "「梦幻号」首航之夜。穹顶餐厅灯火通明，船东维克多·格雷没有露面，只留下一张欢迎卡。": "p87e0fec636",
   "你在人群里穿行，每个人都在笑——但有几个人的笑容，像是练习过很多遍。": "pa7c9a8c1fd",
-  "目标：在穹顶餐厅读欢迎卡，并和 4 位乘客交谈": "p62ddf9b437",
+  "目标：在穹顶餐厅读欢迎卡，并和 2 位乘客交谈": "pc9b7de1505",
   "第二章 礁湾的竖琴": "p1155f95bd2",
   "船驶入美人鱼礁湾。黄昏里，有人说起二十年前沉在这里的「晨星号」。": "p374437b99c",
   "星光酒廊里陈列着一架晨星号乐师的遗物竖琴。今晚，它被擦得格外亮。": "p2fa4f7f9fe",
@@ -78,7 +78,8 @@ export const PET_LINES = {
   "现在的嫌疑已经是 6 了——这样下去，终章会被当众识破。快想办法！": "p4f3367f5d5",
   "现在的嫌疑已经是 7 了——这样下去，终章会被当众识破。快想办法！": "p82c5300b4b",
   "现在的嫌疑已经是 8 了——这样下去，终章会被当众识破。快想办法！": "p66dedf9a23",
-  "现在的嫌疑已经是 9 了——这样下去，终章会被当众识破。快想办法！": "pa62ba9d9be"
+  "现在的嫌疑已经是 9 了——这样下去，终章会被当众识破。快想办法！": "pa62ba9d9be",
+  "小提示：双击我，打开「地图」，船上哪里都能去逛。多和大家聊聊，回答得贴心又聪明，对方的好感就会上升。好感到三颗心，对方会把心里的秘密告诉你，记在线索本的「人物」页；关键时刻，好感高的人也会站在你这边。": "p527a288492"
  },
  "en": {
   "Shall I read every chapter opening to you from now on?": "p2abba0cb0b",
@@ -89,7 +90,7 @@ export const PET_LINES = {
   "Chapter 1 · The Boarding Banquet": "p22f2d98a84",
   "The maiden night of the Dream Star. The Dome Restaurant blazes with light. The owner, Victor Grey, never appears — he leaves only a welcome card.": "p60f696c0ee",
   "You move through the crowd. Everyone is smiling — but a few of those smiles look as if they have been rehearsed many times.": "pbaae0f682e",
-  "Goal: Read the welcome card in the Dome Restaurant, and talk to 4 passengers": "p50ab0bcd12",
+  "Goal: Read the welcome card in the Dome Restaurant, and talk to 2 passengers": "pa9bcc78dbb",
   "Chapter 2 · The Harp in the Bay": "pfe533ecf28",
   "The ship sails into Mermaid Reef Bay. In the dusk, someone mentions the Morning Star, which sank here twenty years ago.": "pa8eed1506f",
   "In the Starlight Lounge stands a harp left by the Morning Star's musician. Tonight it has been polished to an unusual shine.": "pfe53f9db1c",
@@ -158,6 +159,7 @@ export const PET_LINES = {
   "Suspicion is already 6 — at this rate you will be exposed at the showdown. Do something, quickly!": "pd9e74892af",
   "Suspicion is already 7 — at this rate you will be exposed at the showdown. Do something, quickly!": "p28ce987edd",
   "Suspicion is already 8 — at this rate you will be exposed at the showdown. Do something, quickly!": "p4cd28799ff",
-  "Suspicion is already 9 — at this rate you will be exposed at the showdown. Do something, quickly!": "p75e5793e30"
+  "Suspicion is already 9 — at this rate you will be exposed at the showdown. Do something, quickly!": "p75e5793e30",
+  "A tip: double-click me and open the Map — you can go anywhere on the ship. Chat with people; kind, clever answers raise their trust. At three hearts they tell you their secrets, kept on the People page of your notebook — and when it matters, the ones who like you take your side.": "pbf2c0ec0e0"
  }
 };

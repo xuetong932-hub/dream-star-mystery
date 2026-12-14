@@ -150,9 +150,12 @@ const suspicion = () => Math.max(0, rawSuspicion() - pardons());
 const clueText = (id) => (tampered(id) && COV()?.evidence[id] ? COV().evidence[id].done : persp(CLUES[id].text) + (ROLE_EXTRA[id]?.[S.prof] ? '<br><b>' + ROLE_EXTRA[id][S.prof] + '</b>' : ''));
 const susShift = (d) => { S.flags.susTalk = Math.max(0, (S.flags.susTalk || 0) + d); };
 const susToast = (d) => toast(d < 0 ? T(`嫌疑 ${d}（现在 ${suspicion()}）`, `Suspicion ${d} (now ${suspicion()})`) : T(`嫌疑 +${d}（现在 ${suspicion()}）`, `Suspicion +${d} (now ${suspicion()})`));
-// chapter 1 opens in the dome restaurant with four passengers: if you are one of them, three are left to meet
-const need1 = () => Math.min(S?.quick ? 2 : 4, Object.keys(NPC_ROOM).filter((k) => NPC_ROOM[k] === 'dining' && k !== self()).length);
+// chapter 1: meet two grown-ups, in the dome restaurant or anywhere else on board.
+// The children only wave at you in chapter 1 (talking to them was never needed).
+const kidCh1 = (k) => !!(hooks.active && S?.ch === 1 && KIDS.has(k));
+const need1 = () => (S?.quick ? 1 : 2);
 const talkedIn = (ch) => new Set(Object.keys(S.talked).filter((k) => k.startsWith(ch + ':')).map((k) => k.split(':')[1]));
+const met1 = () => [...talkedIn(1)].filter((k) => !KIDS.has(k)).length;
 
 function linesFor(key) {
   const t = TALK[key]; if (!t) return ['……'];
@@ -218,7 +221,7 @@ function objectives() {
   const c = S.ch;
   if (c === 1) {
     o.push({ t: T('阅读船东的欢迎卡（穹顶餐厅）', 'Read the owner\'s welcome card (Dome Restaurant)'), d: have('welcome') });
-    const n = talkedIn(1).size, k = need1(); o.push({ t: T(`与乘客交谈（${Math.min(n, k)}/${k}）`, `Talk to passengers (${Math.min(n, k)}/${k})`), d: n >= k });
+    const n = met1(), k = need1(); o.push({ t: T(`与乘客交谈（${Math.min(n, k)}/${k}）`, `Talk to passengers (${Math.min(n, k)}/${k})`), d: n >= k });
   } else if (c === 2) {
     o.push({ t: T('查看晨星号的竖琴（星光酒廊）', 'Look at the Morning Star\'s harp (Starlight Lounge)'), d: have('harp') });
     o.push({ t: S.prof === 'captain' ? T('回忆晨星号的往事（已知）', 'Remember the Morning Star (known)') : T('听船长讲晨星号的故事（观景驾驶台）', 'Hear the captain tell the Morning Star\'s story (Bridge)'), d: have('legend') });
@@ -283,9 +286,9 @@ function missing() {
   };
   if (c === 1) {
     if (!have('welcome')) out.push(clue('welcome'));
-    const n = talkedIn(1).size, k = need1();
+    const n = met1(), k = need1();
     if (n < k) {
-      const done = talkedIn(1), left = Object.keys(NPC_ROOM).filter((x) => x !== self() && !done.has(x) && hooks.npcVisible(x));
+      const done = talkedIn(1), left = Object.keys(NPC_ROOM).filter((x) => x !== self() && !done.has(x) && !KIDS.has(x) && hooks.npcVisible(x));
       left.sort((x, y) => (NPC_ROOM[y] === 'dining') - (NPC_ROOM[x] === 'dining'));
       out.push({ id: 'talk1', text: T(`还要再和 ${k - n} 位乘客交谈，可以找：${left.slice(0, 4).map(who).join('、')}。`, `Talk to ${k - n} more passenger${k - n > 1 ? 's' : ''}. Try: ${left.slice(0, 4).map(who).join(', ')}.`) });
     }
@@ -376,6 +379,7 @@ function wireHooks() {
       return `${T('想不想自己调一杯？吧台借你用。', 'Fancy mixing one yourself? The bar is yours.')}<br><span style="opacity:.65;font-size:12px">${T('按 E 一起调酒', 'Press E to mix drinks')}</span>`;
     if (!(hooks.active && S) && key === 'npc_chef') // …and Marco lends you his kitchen
       return `${T('Ciao！想下厨吗？围裙给你。', 'Ciao! Fancy cooking? Here is an apron.')}<br><span style="opacity:.65;font-size:12px">${T('按 E 一起下厨', 'Press E to cook')}</span>`;
+    if (kidCh1(key)) return linesFor(key)[0];               // chapter 1: the children only wave
     if (!hooks.active || !S || !TALK[key]) return null;
     const first = (pickTalk(key, S.ch, S.prof) || []).find((x) => x.k === 'n');
     return `${first ? first.t : linesFor(key)[0]}<br><span style="opacity:.65;font-size:12px">${T('按 E 交谈', 'Press E to talk')}</span>`;
@@ -386,8 +390,9 @@ function wireHooks() {
   hooks.silent = () => pianoOpen() || harpOpen();   // the instruments play over silence
   hooks.seatAct = (tag) => (tag === 'piano' ? { label: T('🎹 弹钢琴', '🎹 Play the piano'), onUse: () => openPiano() } : null);
   hooks.freeAct = (key) => (key === 'npc_bartender' ? T('🍸 一起调酒  (E)', '🍸 Mix drinks  (E)') : key === 'npc_chef' ? T('👨‍🍳 一起下厨  (E)', '👨‍🍳 Cook  (E)') : null);
+  hooks.canTalk = (key) => !kidCh1(key);
   hooks.onTalk = (key) => {
-    if (RP.on) return;
+    if (RP.on || kidCh1(key)) return;
     if (!(hooks.active && S) && key === 'npc_bartender') return openBar();
     if (!(hooks.active && S) && key === 'npc_chef') return openKitchen();
     talk(key);
@@ -1171,7 +1176,7 @@ function caseRoll(kind, title, then) {
   const pf = self() ? PROFILE[self()] : null;
   // the perfect run
   const guide = [
-    ch(1, [clue('welcome'), li(talkedIn(1).size >= need1(), T(`在穹顶餐厅和 ${need1()} 位乘客交谈`, `Talk to ${need1()} passengers in the Dome Restaurant`)),
+    ch(1, [clue('welcome'), li(met1() >= need1(), T(`和 ${need1()} 位乘客交谈`, `Talk to ${need1()} passengers`)),
       li(obsOk === met.length, T(`初见时仔细观察每位嫌疑人，推断全部正确（${obsOk}/${met.length}）`, `Study every suspect at first meeting and read them all right (${obsOk}/${met.length})`))]),
     ch(2, [clue('harp'), clue('legend')]),
     ch(3, CH3_CLUES.map(clue)),
@@ -1609,6 +1614,7 @@ function brief() {
     o._close = null;
     stopNarrate();
     if (narratePref() == null) setTimeout(askNarrate, 1600);   // the first time: 以后都由我来念吗？
+    else setTimeout(exploreTip, 1600);
     refreshHud();
     const card = o.querySelector('.bc'), a = card.getBoundingClientRect(), b = (UI.clock.querySelector('.chp') || UI.clock).getBoundingClientRect();
     const sc = Math.max(0.15, b.width / a.width);                        // fly into the goal panel in the corner
@@ -2299,6 +2305,8 @@ const NARR = {
   no: () => T('好的。想听的时候，双击我打开朗读就行。', 'All right. Double-click me and switch reading on whenever you like.'),
   on: () => T('朗读打开啦，下一章开始我来念。', "Reading's on — I'll start with the next chapter."),
   off: () => T('朗读关掉了。', 'Reading is off.'),
+  tip: () => T('小提示：双击我，打开「地图」，船上哪里都能去逛。多和大家聊聊，回答得贴心又聪明，对方的好感就会上升。好感到三颗心，对方会把心里的秘密告诉你，记在线索本的「人物」页；关键时刻，好感高的人也会站在你这边。',
+    'A tip: double-click me and open the Map — you can go anywhere on the ship. Chat with people; kind, clever answers raise their trust. At three hearts they tell you their secrets, kept on the People page of your notebook — and when it matters, the ones who like you take your side.'),
 };
 const coverRead = new Set();
 // she reads when you said yes, or the very first time (before you have been asked)
@@ -2308,13 +2316,24 @@ function readAloud(lines, force = false) {
   narrate(lines, { onStart: () => pet?.setReading(true), onEnd: () => pet?.setReading(false) });
 }
 const petSpeak = (line, pose = 'wave', ms = 2600) => { pet?.react(pose, line, ms); narrate([line]); };
+// her questions wait for the first-time tour, a talk, or her own reading to finish
+const petBusy = () => hooks.modal() || VN.busy || narrating() || !tourSeen('mystery');
 function askNarrate() {
   if (!pet || narratePref() != null || !(hooks.active && S)) return;
+  if (petBusy()) { setTimeout(askNarrate, 1500); return; }   // after the tour / a talk
   narrate([NARR.ask()]);
   pet.ask(NARR.ask(), [
-    { label: T('好呀', 'Yes please'), f: () => { setNarratePref('on'); petSpeak(NARR.yes(), 'cheer'); } },
-    { label: T('不用了', 'No thanks'), f: () => { setNarratePref('off'); petSpeak(NARR.no(), 'wave', 3200); } },
+    { label: T('好呀', 'Yes please'), f: () => { setNarratePref('on'); petSpeak(NARR.yes(), 'cheer'); setTimeout(exploreTip, 3600); } },
+    { label: T('不用了', 'No thanks'), f: () => { setNarratePref('off'); petSpeak(NARR.no(), 'wave', 3200); setTimeout(exploreTip, 4200); } },
   ]);
+}
+// chapter 1, once: the map, exploring, and what trust (好感) is for
+function exploreTip() {
+  if (!pet || !(hooks.active && S) || S.ch !== 1 || S.flags.tipExplore || narratePref() == null) return;
+  if (petBusy()) { setTimeout(exploreTip, 1500); return; }   // after the tour / a talk
+  S.flags.tipExplore = 1; save();
+  if (narratePref() === 'on') narrate([NARR.tip()]);
+  pet.ask(NARR.tip().replace('三颗心', '3♥').replace('three hearts', '3♥'), [{ label: T('知道啦', 'Got it'), f: () => stopNarrate() }]);
 }
 // every sentence she may ever read, in the current language: tools/pet_voice.py turns these into audio
 export function petScript() {

@@ -41,7 +41,7 @@ export const PROFESSIONS = merge(Z.PROFESSIONS, {
 const CH = [null,
   { title: 'Chapter 1 · The Boarding Banquet', zone: 'Departure Harbour → Tropical Isles',
     story: ['The maiden night of the Dream Star. The Dome Restaurant blazes with light. The owner, Victor Grey, never appears — he leaves only a welcome card.', 'You move through the crowd. Everyone is smiling — but a few of those smiles look as if they have been rehearsed many times.'],
-    goal: 'Read the welcome card in the Dome Restaurant, and talk to 4 passengers' },
+    goal: 'Read the welcome card in the Dome Restaurant, and talk to 2 passengers' },
   { title: 'Chapter 2 · The Harp in the Bay', zone: 'Mermaid Reef Bay',
     story: ['The ship sails into Mermaid Reef Bay. In the dusk, someone mentions the Morning Star, which sank here twenty years ago.', 'In the Starlight Lounge stands a harp left by the Morning Star\'s musician. Tonight it has been polished to an unusual shine.', 'An announcement crackles: "Ladies and gentlemen, at around nine tonight we pass through Whirlpool Strait. As our regulations require, the main circuit switches to backup power in the strait, and the ship will be dark for about ninety seconds. Please stay where you are — there is no cause for alarm."'],
     goal: 'Look at the harp in the Starlight Lounge, and hear the captain tell the story of the Morning Star on the bridge' },

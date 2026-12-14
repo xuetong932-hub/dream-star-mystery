@@ -6,6 +6,7 @@ export const hooks = {
   npcVisible: (_key) => true,               // hide the NPC the player is playing, or the dead
   lineFor: (_key) => null,                  // speech-bubble line override
   decorate: (_roomId, _g, _ctx) => null,    // → { items: [{anchor, reach, label, onUse}], tick?(t) }
+  canTalk: (_key) => true,                  // story mode: may this NPC be talked to now?
   onTalk: (_key, _title) => {},             // E / click on an NPC
   freeAct: (_key) => null,                  // free exploring: button label if this NPC offers something (a minigame)
   seatAct: (_tag) => null,                  // free exploring: {label, onUse} offered while sitting on a tagged seat

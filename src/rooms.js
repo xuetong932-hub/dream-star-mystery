@@ -789,7 +789,7 @@ export class RoomScene {
     };
     const noDoors = hooks.replay();
     for (const c of this.clues || []) if (!(noDoors && this.doors?.some((d) => d.item === c))) consider('clue', c.anchor, c.reach, c, 0.6);
-    for (const n of this.npcs) if (hooks.active || hooks.freeAct(n.key)) consider('npc', n.obj.position, Math.min(n.reach, 2.6), n, 0.3);
+    for (const n of this.npcs) if (hooks.active ? hooks.canTalk(n.key) : hooks.freeAct(n.key)) consider('npc', n.obj.position, Math.min(n.reach, 2.6), n, 0.3);
     if (!best) for (const s of this.seats) consider('seat', s.anchor, s.reach, s); // clues and people come before seats
     this.near = best; this.nearKind = kind;
     if (!best) { this.btn.style.display = 'none'; return; }
