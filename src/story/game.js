@@ -10,6 +10,8 @@ import { PROFILE, pickTalk } from './dialogue.js';
 import { VICTOR, ABSENT, relationMap, REL_CSS } from './relations.js';
 import { T, EN, LANG, setLang } from '../i18n.js';
 import { play, synth } from '../sfx.js';
+import { runTour, tourOpen, tourSeen, tourReset, tourMark, artReady, TOUR_CSS } from './tour.js';
+import { createPet, PET_CSS } from './pet.js';
 import { speak, murmur, stop as stopVoice } from '../voice.js';
 import { COVER, OWN_CASE, EXPOSED, SUS_MAX, COVER_ENDINGS, COVER_EPILOGUE, DID, CRIME, SEARCH } from './cover.js';
 import { BOTTLE_INITIAL, AUTO_CLUES } from './roles_extra.js';
@@ -179,8 +181,30 @@ function drawClock() {
   S.clock ??= chapterClock(S.ch);
   const c = clockParts();
   const icon = c.hh >= 6 && c.hh < 17 ? '☀️' : c.hh >= 17 && c.hh < 19 ? '🌇' : '🌙';
-  UI.clock.style.display = 'flex';
-  UI.clock.innerHTML = `<span class="ic">${icon}</span><span class="hm">${c.hm}</span><span class="dt">${T(`航行第 ${c.day} 天`, `Voyage day ${c.day}`)}<br>${dateTxt(c)}</span>`;
+  UI.clock.style.display = 'grid';
+  // the chapter sits beside the time: its name (click for the briefing) and how many objectives are done
+  const obj = objectives(), od = obj.filter((o) => o.d).length;
+  const go = [chapterDone() && ['next', T('▶ 进入下一章', '▶ Next chapter')], S.ch === 7 && ['accuse', T('⚖ 发起指认', '⚖ Accuse')]].filter(Boolean);
+  const h = `<div class="tm"><span class="ic">${icon}</span><span class="hm">${c.hm}</span><span class="dt">${T(`航行第 ${c.day} 天`, `Voyage day ${c.day}`)}<br>${dateTxt(c)}</span></div>`
+    + `<div class="chp" title="${T('点击查看本章说明', 'Click for the chapter briefing')}"><b>${CHAPTERS[S.ch].title}</b><em title="${T('本章目标', 'Chapter objectives')}">${od}/${obj.length}</em></div>`
+    + susHTML() + (go.length ? `<div class="st-btns">${go.map(([k, t]) => `<button class="st-b go" data-go="${k}">${t}</button>`).join('')}</div>` : '');
+  if (UI.clock._h === h) return;            // redrawn every second: only touch the page when something changed
+  UI.clock._h = h; UI.clock.innerHTML = h;
+  UI.clock.querySelector('.chp').onclick = () => { if (!open.size) brief(); };
+  UI.clock.querySelector('[data-go=next]')?.addEventListener('click', nextChapter);
+  UI.clock.querySelector('[data-go=accuse]')?.addEventListener('click', accuse);
+  placeHud();
+}
+function susHTML() {
+  if (!covering()) return '';
+  const v = suspicion(), pd = pardons();
+  return `<div class="st-sus ${v < EXPOSED ? 'ok' : ''}">${T('嫌疑', 'Suspicion')} <b>${'●'.repeat(Math.min(v, SUS_MAX))}${'○'.repeat(Math.max(0, SUS_MAX - v))}</b> ${v}/${SUS_MAX} · ${v < EXPOSED ? T('暂时安全', 'safe for now') : T(`到 ${EXPOSED} 会被识破`, `found out at ${EXPOSED}`)}${pd ? T(` · 💛 好感免除 ${pd}`, ` · 💛 ${pd} pardoned`) : ''}</div>`;
+}
+// the tool column hangs just under the clock box, whatever its height
+function placeHud() {
+  if (!UI.hud || !UI.clock) return;
+  const r = UI.clock.getBoundingClientRect();
+  if (r.height) UI.hud.style.top = Math.round(r.bottom + 10) + 'px';
 }
 
 // ---------- objectives ----------
@@ -356,7 +380,7 @@ function wireHooks() {
     return `${first ? first.t : linesFor(key)[0]}<br><span style="opacity:.65;font-size:12px">${T('按 E 交谈', 'Press E to talk')}</span>`;
   };
   hooks.memory = () => (RP.on && RP.scene ? `${RP.scene.time} · ${RP.scene.place}` : hooks.active && S ? MEMORY[S.prof]?.[S.ch] || '' : '');
-  hooks.modal = () => open.size > 0 || barOpen() || kitchenOpen() || harpOpen() || waiterOpen() || spaOpen() || tidyOpen() || safeOpen() || pianoOpen() || helmOpen() || sneakOpen() || actOpen();
+  hooks.modal = () => open.size > 0 || barOpen() || kitchenOpen() || harpOpen() || waiterOpen() || spaOpen() || tidyOpen() || safeOpen() || pianoOpen() || helmOpen() || sneakOpen() || actOpen() || tourOpen() || !!pet?.ringOpen();
   hooks.game = () => (kitchenOpen() ? 'kitchen' : null);   // minigames with their own BGM (music.js)
   hooks.silent = () => pianoOpen() || harpOpen();   // the instruments play over silence
   hooks.seatAct = (tag) => (tag === 'piano' ? { label: T('🎹 弹钢琴', '🎹 Play the piano'), onUse: () => openPiano() } : null);
@@ -1581,13 +1605,12 @@ function brief() {
   const close = () => {
     o._close = null;
     refreshHud();
-    const card = o.querySelector('.bc'), a = card.getBoundingClientRect(), b = UI.hud.getBoundingClientRect();
+    const card = o.querySelector('.bc'), a = card.getBoundingClientRect(), b = (UI.clock.querySelector('.chp') || UI.clock).getBoundingClientRect();
     const sc = Math.max(0.15, b.width / a.width);                        // fly into the goal panel in the corner
     card.style.transformOrigin = '0 0';
     card.style.transform = `translate(${b.left - a.left}px, ${b.top - a.top}px) scale(${sc})`;
     card.style.opacity = '0.2'; o.classList.remove('on');
-    UI.hud.style.visibility = 'hidden';
-    setTimeout(() => { o.remove(); open.delete(o); UI.hud.style.visibility = ''; UI.hud.classList.add('pop'); setTimeout(() => UI.hud.classList.remove('pop'), 500); afterProgress(); }, 520);
+    setTimeout(() => { o.remove(); open.delete(o); UI.clock.classList.add('pop'); setTimeout(() => UI.clock.classList.remove('pop'), 500); afterProgress(); }, 520);
     play('click', { vol: 0.6 });
   };
   o._close = close;
@@ -1969,7 +1992,10 @@ small.pal{display:inline-block;font-size:10.5px;padding:0 6px;border-radius:999p
 @keyframes stpin{0%,100%{transform:scale(.85)}50%{transform:scale(1.1)}}
 body:has(.st-insp) #act-btn,body:has(.st-insp) #npc-bubble,body:has(.st-insp) #st-hud,body:has(.st-insp) #st-clock,body:has(.st-insp) #st-mode,body:has(.st-insp) #roomhud{display:none!important}
 #st-mode{position:fixed;left:16px;top:14px;z-index:47;display:flex;padding:4px;gap:4px;border-radius:999px;background:rgba(18,14,30,.85);border:1.5px solid #e3b552;box-shadow:0 6px 20px rgba(0,0,0,.4),0 0 14px rgba(227,181,82,.35)}#st-mode button{border:0;border-radius:999px;padding:7px 16px;font:700 14px "Microsoft YaHei",system-ui,sans-serif;color:#f6ecd8;background:transparent;cursor:pointer;opacity:.75}#st-mode button:hover{opacity:1;background:rgba(227,181,82,.18)}#st-mode button.on{background:linear-gradient(#ffd98a,#e3a83a);color:#3a2208;opacity:1;cursor:default}body.vn-on #st-mode{display:none}#title{top:64px!important}
-#st-clock{position:fixed;left:16px;top:62px;z-index:46;display:none;align-items:center;gap:10px;padding:6px 14px 6px 10px;border-radius:14px;background:rgba(18,14,30,.82);border:1px solid rgba(227,181,82,.7);color:#f6ecd8;font-family:"Microsoft YaHei",system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.35)}#st-clock .ic{font-size:20px}#st-clock .hm{font:700 24px/1 ui-monospace,Consolas,monospace;color:#ffd98a;letter-spacing:1px}#st-clock .dt{font-size:11.5px;line-height:1.35;opacity:.85}body.vn-on #st-clock{display:none!important}body.story-on #title{display:none!important}
+#st-clock{position:fixed;left:16px;top:62px;z-index:46;display:none;align-items:center;gap:10px;padding:6px 14px 6px 10px;border-radius:14px;background:rgba(18,14,30,.82);border:1px solid rgba(227,181,82,.7);color:#f6ecd8;font-family:"Microsoft YaHei",system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.35)}#st-clock .ic{font-size:20px}#st-clock .hm{font:700 24px/1 ui-monospace,Consolas,monospace;color:#ffd98a;letter-spacing:1px}#st-clock .dt{font-size:11.5px;line-height:1.35;opacity:.85}#st-clock{grid-template-columns:auto auto;row-gap:6px;column-gap:12px;max-width:calc(100vw - 32px)}#st-clock .tm{display:flex;align-items:center;gap:10px}#st-clock.pop{animation:stpop .5s}
+#st-clock .chp{display:flex;align-items:center;gap:8px;padding-left:12px;border-left:1px solid rgba(201,162,78,.45);cursor:pointer;font-family:'Songti SC','Noto Serif SC',Georgia,serif;font-size:15px;color:#ffe2a0;letter-spacing:.04em}#st-clock .chp:hover b{text-decoration:underline;text-underline-offset:4px}
+#st-clock .chp em{font:12px/1 'Microsoft YaHei',sans-serif;font-style:normal;color:#ffd36a;padding:3px 7px;border-radius:999px;border:1px solid rgba(255,211,106,.5);letter-spacing:0}
+#st-clock .st-sus,#st-clock .st-btns{grid-column:1/-1;margin:0}#st-clock .st-sus{font-size:12.5px}body.vn-on #st-clock{display:none!important}body.story-on #title{display:none!important}
 #st-hud{position:fixed;left:16px;top:122px;z-index:45;width:290px;padding:14px 16px;border-radius:14px;background:rgba(18,14,30,.78);backdrop-filter:blur(6px);color:#f6ecd8;font:14px/1.5 "Microsoft YaHei",system-ui,sans-serif;border:1px solid rgba(227,181,82,.55);box-shadow:0 8px 24px rgba(0,0,0,.35);display:none}
 #st-hud h3{margin:0 0 2px;font-size:16px;color:#ffd98a;cursor:pointer}#st-hud h3 .i{font-size:12px;opacity:.6}#st-hud.pop{animation:stpop .5s}@keyframes stpop{40%{transform:scale(1.04);box-shadow:0 0 0 3px rgba(255,211,106,.6)}}
 .st-brief{position:fixed;inset:0;z-index:88;display:flex;align-items:center;justify-content:center;font-family:"Microsoft YaHei",system-ui,sans-serif;color:#f6ecd8}
@@ -1995,6 +2021,16 @@ body:has(.st-insp) #act-btn,body:has(.st-insp) #npc-bubble,body:has(.st-insp) #s
 .st-votec .vt.cancel{border-style:dashed;opacity:.55}.st-votec .vt.cancel.in{opacity:.6}.st-votec .vt.cancel small{text-decoration:line-through}
 .st-votec .vt.friend{border-color:#ffd36a;box-shadow:0 0 14px rgba(255,211,106,.35)}.st-votec .vt.friend small{color:#ffd36a}
 .st-votec .tally{opacity:0;transition:opacity .4s;padding:10px 14px;border-radius:10px;background:rgba(255,211,106,.1);border:1px solid rgba(255,211,106,.4);font-size:14.5px}.st-votec .tally.in{opacity:1}.st-votec .tally b{font-size:20px;color:#ffd36a}#st-hud .zone{font-size:12px;opacity:.7;margin-bottom:8px}
+#st-hud{width:auto!important;max-width:none;padding:10px 9px!important}
+#st-hud .st-od{margin-left:auto;font:12px/1 "Microsoft YaHei",sans-serif;color:#ffd36a;padding:3px 7px;border-radius:999px;border:1px solid rgba(255,211,106,.5);letter-spacing:0}
+.st-icons{display:flex;flex-direction:column;gap:9px}@media (max-height:720px){.st-icons{gap:6px}.st-ib,.st-ib:has(img){width:40px;height:40px}.st-ib i{font-size:18px}}
+.st-ib{position:relative;width:46px;height:46px;padding:0;border-radius:50%;cursor:pointer;display:grid;place-items:center;background:radial-gradient(circle at 50% 35%,#24304e,#0b1022 75%);border:1.5px solid #c9a24e;box-shadow:0 0 0 3px rgba(10,14,26,.85),0 0 0 4px rgba(201,162,78,.35),0 4px 10px rgba(0,0,0,.5);transition:transform .15s,box-shadow .15s}
+.st-ib:hover,.st-ib:focus-visible{transform:translateY(-2px) scale(1.06);box-shadow:0 0 0 3px rgba(10,14,26,.85),0 0 0 4px #ffd36a,0 0 16px rgba(255,211,106,.55);outline:none}
+.st-ib:has(img){width:50px;height:50px;background:none;border:none;box-shadow:0 4px 10px rgba(0,0,0,.55)}.st-ib:has(img):hover,.st-ib:has(img):focus-visible{box-shadow:0 0 0 2px #ffd36a,0 0 18px rgba(255,211,106,.6)}
+.st-ib i{font-style:normal;font-size:21px;line-height:1}.st-ib img{width:100%;height:100%;object-fit:contain;border-radius:50%}
+.st-ib em{position:absolute;right:-5px;top:-5px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:#c9483a;color:#fff;font:700 11px/18px system-ui,sans-serif;font-style:normal;text-align:center;box-shadow:0 0 0 2px #0b1022}
+.st-ib.hint em{background:#d8a63a;color:#2a1a08}.st-ib.hint.none{opacity:.55}.st-ib.hint.none em{background:#555;color:#ddd}
+#st-hud .st-btns:empty{display:none}#st-hud .st-btns{margin-top:10px}
 #st-hud ul{list-style:none;margin:0 0 10px;padding:0}#st-hud li{margin:3px 0;padding-left:22px;position:relative}#st-hud li:before{content:'○';position:absolute;left:2px;color:#e3b552}#st-hud li.d{opacity:.6;text-decoration:line-through}#st-hud li.d:before{content:'●'}
 .st-b.hint{border-color:#7fd4ff;background:rgba(127,212,255,.15);color:#d8f1ff}.st-b.hint.none{opacity:.55}
 .st-btns{display:flex;flex-wrap:wrap;gap:6px}.st-b{pointer-events:auto;cursor:pointer;border:1px solid #e3b552;background:rgba(227,181,82,.15);color:#ffe7b0;border-radius:999px;padding:5px 12px;font:600 13px "Microsoft YaHei",sans-serif}.st-b:hover{background:rgba(227,181,82,.32)}.st-b.go{background:#e3b552;color:#2a1a08}.st-b.go:hover{background:#f2c86a}
@@ -2184,24 +2220,118 @@ function refreshHud() {
   if (S.hints == null) S.hints = S.ch - 1; // saves from before hints: credit the chapters already finished
   // clues you simply know as this person (also for a continued game, which skips the chapter card)
   for (const [c, ids] of Object.entries(AUTO_CLUES[S.prof] || {})) if (+c <= S.ch) for (const id of ids) if (!have(id)) { S.clues.push(id); save(); }
-  UI.hud.style.display = 'block';
-  UI.hud.innerHTML = `<h3>${C.title} <span class="i">ⓘ</span></h3><div class="zone">🌊 ${C.zone} · ${T('你是', 'You are:')} ${prof().name}</div><ul>${objectives().map((o) => `<li class="${o.d ? 'd' : ''}">${o.t}</li>`).join('')}</ul>${covering() ? (() => { const v = suspicion(); const pd = pardons(); return `<div class="st-sus ${v < EXPOSED ? 'ok' : ''}">${T('嫌疑', 'Suspicion')} <b>${'●'.repeat(Math.min(v, SUS_MAX))}${'○'.repeat(Math.max(0, SUS_MAX - v))}</b> ${v}/${SUS_MAX} · ${v < EXPOSED ? T('暂时安全', 'safe for now') : T(`到 ${EXPOSED} 会被识破`, `found out at ${EXPOSED}`)}${pd ? T(` · 💛 好感免除 ${pd}`, ` · 💛 ${pd} pardoned`) : ''}</div>`; })() : ''}<div class="st-btns"></div>`;
-  const row = UI.hud.querySelector('.st-btns');
-  const h3 = UI.hud.querySelector('h3'); h3.title = T('点击查看本章说明', 'Click for the chapter briefing'); h3.onclick = brief;
-  const b = (t, f, cls = '') => { const x = el('button', 'st-b ' + cls, t); x.onclick = f; row.append(x); };
-  b(T(`线索本 (${S.clues.length})`, `Notebook (${S.clues.length})`), () => notebook());
-  b(T('👁 侦探视野 (V)', '👁 Detective vision (V)'), vision);
-  b(T(`🧩 推理板 (${(S.deduce || []).length})`, `🧩 Deductions (${(S.deduce || []).length})`), board);
-  if (S.ch >= 3) b(T('🕰 时间线 (T)', '🕰 Timeline (T)'), timeline);
-  if (canRelive()) b(T('🎞 再次回忆', '🎞 Relive memories'), relive);
-  b(T(`💡 提示 (${S.hints ?? 0})`, `💡 Hint (${S.hints ?? 0})`), useHint, (S.hints ?? 0) > 0 ? 'hint' : 'hint none');
-  if (chapterDone()) b(T('▶ 进入下一章', '▶ Next chapter'), nextChapter, 'go');
-  if (S.ch === 7) b(T('⚖ 发起指认', '⚖ Accuse'), accuse, 'go');
-  b(T('菜单', 'Menu'), () => showTitle());
+  UI.hud.style.display = 'none';            // the tools now live with the pet (双击小珍珠)
+  petTick();
+}
+
+// The tools on the HUD, drawn as round badges; hover (or focus) for the name, key and what it does.
+// Their pictures are assets/ui/icons/<id>.png (prompts in 设计/新手引导与图标_提示词.md); until a
+// picture exists the badge shows the emoji.
+const ICON = { notebook: '📒', vision: '👁', board: '🧩', timeline: '🕰', relive: '🎞', hint: '💡', menu: '☰', map: '🗺', guide: '❓' };
+function iconArt(id) {
+  const src = `assets/ui/icons/${id}.png`;
+  return artReady(src, () => refreshHud()) ? `<img src="${src}" alt="">` : `<i>${ICON[id]}</i>`;
+}
+function hudTools() {
+  const hints = S.hints ?? 0;
+  return [
+    { id: 'notebook', f: () => notebook(), n: S.clues.length, key: 'J', title: T('线索本', 'Notebook'),
+      text: T('找到的线索、听到的证词、人物档案都记在这里。指证和推理时也从这里挑证据。', 'Every clue you find, every statement you hear and every profile. You pick your evidence from here too.') },
+    { id: 'vision', f: vision, key: 'V', title: T('侦探视野', 'Detective vision'),
+      text: T('在船舱里使用：房间褪成旧照片色，这里每一处线索都会亮出金色标签。', 'Use it inside a room: everything fades to sepia and every clue here shows a gold tag.') },
+    { id: 'board', f: board, n: (S.deduce || []).length, key: 'K', title: T('推理板', 'Deduction board'),
+      text: T('把两张相关的线索卡连在一起，得出一条推论。推论越多，真相越清楚。', 'Pin two clue cards that belong together to draw a deduction. The more you have, the clearer it gets.') },
+    S.ch >= 3 && { id: 'timeline', f: timeline, key: 'T', title: T('时间线', 'Timeline'),
+      text: T('案发两晚每个人的行踪。证词和线索对不上的地方会被标红——那就是有人在说谎。', 'Where everyone was on the two murder nights. Where a statement and a clue disagree it turns red — someone is lying.') },
+    canRelive() && { id: 'relive', f: relive, title: T('再次回忆', 'Relive memories'),
+      text: T('回到案发那一晚，重新经历你（和同伙）当时做过的每一件事。', 'Go back to that night and live through what you (and your accomplice) did, step by step.') },
+    { id: 'hint', f: useHint, n: hints, cls: hints > 0 ? 'hint' : 'hint none', title: T('提示', 'Hint'),
+      text: T('卡住了？告诉你本章还差哪几件事。每完成一章得到 1 次。', 'Stuck? Shows what is still left in this chapter. You earn 1 for every chapter you finish.') },
+    document.body.classList.contains('in-room') && { id: 'map', f: () => document.getElementById('open-map')?.click(), key: 'M', title: T('船舱地图', 'Deck map'),
+      text: T('整艘船的平面图。点一个舱室就能直接过去。', 'The whole ship on one page. Click a room to go straight there.') },
+    { id: 'guide', f: () => replayTour(), title: T('新手引导', 'Guided tour'),
+      text: T('再看一遍探案引导：每样工具是做什么的。', 'Play the tour again: what each tool is for.') },
+    { id: 'menu', f: () => showTitle(), title: T('菜单', 'Menu'),
+      text: T('回到标题画面：继续、重新开始或切换到自由游览。进度会自动保存。', 'Back to the title screen: resume, start over or explore freely. Progress saves automatically.') },
+  ].filter(Boolean);
+}
+
+// ---------- the pet (小珍珠): she holds the tools; see pet.js ----------
+let pet = null, petSeen = null;
+const PET_ACT = {
+  notebook: ['write', T('翻开线索本～', 'Opening the notebook!')],
+  vision: ['magnify', T('侦探视野，启动！', 'Detective vision — on!')],
+  board: ['think', T('把线索连起来想想……', "Let's connect the dots…")],
+  timeline: ['watch', T('那一晚的时间，一分一秒都不能放过。', 'Every minute of that night matters.')],
+  relive: ['sleep', T('闭上眼睛，回到那一晚……', 'Close your eyes… back to that night…')],
+  hint: ['present', T('给你一点小提示～', 'Here is a little hint!')],
+  map: ['swim', T('想去哪儿？我带路！', 'Where to? Follow me!')],
+  guide: ['wave', T('我再给你讲一遍～', "I'll show you again!")],
+  menu: ['wave', T('要歇一会儿吗？', 'Taking a break?')],
+};
+// ring icons: the painted badge when it has loaded, else a bright gold line drawing (map and guide
+// have no painting, and emoji such as ☰ or 👁 vanish on the navy badge)
+const GOLD = (d) => `<svg viewBox="0 0 48 48" fill="none" stroke="#ffd56e" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const PET_SVG = {
+  notebook: GOLD('<path d="M13 8h20a3 3 0 0 1 3 3v29H16a3 3 0 0 1-3-3z"/><path d="M13 37a3 3 0 0 1 3-3h20"/><path d="M19 15h11M19 21h11M19 27h7"/>'),
+  vision: GOLD('<path d="M5 24s7-11 19-11 19 11 19 11-7 11-19 11S5 24 5 24z"/><circle cx="24" cy="24" r="5.5"/><circle cx="24" cy="24" r="1.4" fill="#ffd56e"/>'),
+  board: GOLD('<rect x="7" y="10" width="34" height="27" rx="2"/><circle cx="16" cy="18" r="2.2" fill="#ffd56e"/><circle cx="32" cy="27" r="2.2" fill="#ffd56e"/><path d="M16 18l16 9" stroke="#ff8a7a"/><path d="M12 31h8M28 16h7"/>'),
+  timeline: GOLD('<circle cx="24" cy="26" r="14"/><path d="M24 18v8l6 4"/><path d="M20 8h8M24 8v4"/>'),
+  relive: GOLD('<rect x="9" y="8" width="30" height="32" rx="2"/><path d="M15 8v32M33 8v32"/><path d="M9 15h6M9 22h6M9 29h6M33 15h6M33 22h6M33 29h6"/><path d="M21 19l7 5-7 5z" fill="#ffd56e"/>'),
+  hint: GOLD('<path d="M17 30c-3-3-5-6-5-10a12 12 0 0 1 24 0c0 4-2 7-5 10v4H17z"/><path d="M19 39h10M21 43h6"/><path d="M24 20v6"/>'),
+  menu: GOLD('<path d="M12 15h24M12 24h24M12 33h24"/>'),
+  map: GOLD('<path d="M6 12l11-4 14 4 11-4v28l-11 4-14-4-11 4z"/><path d="M17 8v28M31 12v28"/><path d="M21 22l3 3 4-5" stroke="#ff8a7a"/>'),
+  guide: GOLD('<circle cx="24" cy="24" r="17"/><path d="M19 19a5 5 0 1 1 7 4.6c-1.3.6-2 1.6-2 3V28"/><circle cx="24" cy="34" r="1.6" fill="#ffd56e"/>'),
+};
+const PAINTED = ['notebook', 'vision', 'board', 'timeline', 'relive', 'hint', 'menu'];
+for (const id of PAINTED) artReady(`assets/ui/icons/${id}.png`);   // load them now, not on the first double-click
+const petIcon = (id) => (PAINTED.includes(id) && artReady(`assets/ui/icons/${id}.png`) ? `<img src="assets/ui/icons/${id}.png" alt="">` : PET_SVG[id] || ICON[id]);
+function petItems() {
+  if (!S) return [];
+  return hudTools().map((t) => {
+    const [pose, line] = PET_ACT[t.id] || ['idle', ''];
+    const none = t.id === 'hint' && !(S.hints > 0);
+    return { ...t, icon: petIcon(t.id), dim: none, pose: none ? 'worry' : pose, line: none ? T('提示用完啦……再完成一章就有了！', 'No hints left… finish a chapter for another!') : line };
+  });
+}
+function petLines() {
+  if (!S) return [];
+  const o = objectives().find((x) => !x.d);
+  return [
+    o ? T(`下一步：${o.t}`, `Next: ${o.t}`) : chapterDone() ? T('这一章搞定了！去下一章吧～', 'This chapter is done — on to the next!') : '',
+    T(`线索本里已经有 ${S.clues.length} 条线索了。`, `${S.clues.length} clues in the notebook so far.`),
+    T('双击我，工具都在这儿哦。', 'Double-click me — the tools are all here.'),
+    T('凶手一定留下了什么……', 'The killer must have left something behind…'),
+    T('每个人说的话，都可能藏着破绽。', 'Every statement might hide a crack.'),
+    S.ch >= 3 ? T('证词对不上的地方，时间线会标红。', 'Where stories disagree, the timeline turns red.') : '',
+  ].filter(Boolean);
+}
+function petHidden() {
+  if (open.size || VN.busy || RP.on || UI.title) return true;
+  if (barOpen() || kitchenOpen() || harpOpen() || waiterOpen() || spaOpen() || tidyOpen() || safeOpen() || pianoOpen() || helmOpen() || sneakOpen() || actOpen()) return true;
+  if (document.getElementById('fade')?.classList.contains('on')) return true;
+  const ld = document.getElementById('loader'); if (ld && +getComputedStyle(ld).opacity > 0.05) return true;
+  return false;
+}
+// shows or hides her, and reacts to what changed since last time (new clue, deduction, suspicion…)
+function petTick() {
+  if (!pet) return;
+  const on = !!(hooks.active && S) && !petHidden();
+  pet.setVisible(on);
+  if (!(hooks.active && S)) { petSeen = null; return; }
+  const now = { ch: S.ch, clues: S.clues.length, ded: (S.deduce || []).length, sus: covering() ? suspicion() : 0, done: chapterDone() };
+  const was = petSeen;
+  if (!was || was.ch !== now.ch) { petSeen = now; return; }   // new game or new chapter: start counting afresh
+  if (!on) return;                                            // react once she is back on screen
+  petSeen = now;
+  if (now.sus > was.sus) pet.react('worry', T('糟了……有人开始怀疑你了。', "Uh-oh… someone's getting suspicious."), 3000);
+  else if (now.ded > was.ded) pet.react('cheer', T('漂亮的推理！', 'Brilliant deduction!'), 2600);
+  else if (now.done && !was.done) pet.react('present', T('这一章的目标都完成啦！', 'Every objective in this chapter — done!'), 3200);
+  else if (now.clues > was.clues) pet.react(Math.random() < 0.5 ? 'surprise' : 'cheer', T(`新线索！现在一共 ${now.clues} 条。`, `A new clue! ${now.clues} in all.`), 2600);
 }
 
 function showTitle() {
-  UI.title?.remove();
+  closeTitle();                             // the old one must leave `open` too, or the game thinks a panel is still up
   const t = el('div', 'st-title cover');
   const saved = loadSave();
   t.innerHTML = `<h1 class="sr">${T('梦幻号 · 海上谜案', 'Dream Star · Mystery at Sea')}</h1><div class="sub">${T('第一案《竖琴弦上的血》 —— 选择你的身份，却不知道你真正是谁', 'Case One: “Blood on the Harp String” — choose who you are, without knowing who you really are')}</div>`
@@ -2242,11 +2372,99 @@ function toFree() {
 // The always-visible mode switch (top-left).
 function drawMode() {
   const story = !!(hooks.active && S);
-  UI.mode.innerHTML = `<button class="${story ? '' : 'on'}" data-m="free">${T('🚢 自由游览', '🚢 Explore')}</button><button class="${story ? 'on' : ''}" data-m="story">${T('🔍 剧情探案', '🔍 Mystery')}</button><button class="lang" data-m="lang" title="${T('Switch to English', '切换到中文')}">${T('EN', '中')}</button>`;
+  UI.mode.innerHTML = `<button class="${story ? '' : 'on'}" data-m="free">${T('🚢 自由游览', '🚢 Explore')}</button><button class="${story ? 'on' : ''}" data-m="story">${T('🔍 剧情探案', '🔍 Mystery')}</button><button class="lang" data-m="lang" title="${T('Switch to English', '切换到中文')}">${T('EN', '中')}</button><button class="lang" data-m="help" title="${T('新手引导', 'Guided tour')}">?</button>`;
   UI.mode.querySelector('[data-m=free]').onclick = () => { if (story) toFree(); };
   UI.mode.querySelector('[data-m=story]').onclick = () => { if (!story) showTitle(); };
   UI.mode.querySelector('[data-m=lang]').onclick = () => setLang(EN ? 'zh' : 'en'); // 中文 ⇄ English (reloads; the save is shared)
+  UI.mode.querySelector('[data-m=help]').onclick = () => { if (!tourOpen() && !open.size) replayTour(); };
 }
+// ---------- guided tours (新手引导) ----------
+// Each plays once, the first time its part of the game is on screen with nothing else open; the ?
+// on the mode switch plays the one for where you are again. See tour.js.
+const hudStep = (id, extra = '') => {
+  const t = S && hudTools().find((x) => x.id === id);
+  return t && { at: '.pt.on .pt-body', side: 'l', icon: artReady(`assets/ui/icons/${id}.png`) ? `<img src="assets/ui/icons/${id}.png" alt="">` : ICON[id], title: t.title, key: t.key,
+    text: t.text + T('<br><small>双击小珍珠，在工具环里找到它。</small>', '<br><small>Double-click Pearl to find it in her tool ring.</small>') + extra };
+};
+const petStep = () => ({ at: '.pt.on .pt-body', side: 'l', icon: '<img src="assets/ui/pet/wave.png" alt="" style="object-fit:contain">', title: T('探案助手 · 小珍珠', 'Your assistant · Pearl'),
+  text: T('她帮你保管所有探案工具。<b>双击她</b>，工具会围成一圈弹出来：线索本、侦探视野、推理板、时间线、回忆、提示、地图……鼠标移上去看说明，点一下就用。<br><small>单击她会和你互动，按住可以把她拖到任何地方；太久不理她，她会睡着哦。快捷键 J / V / K / T 照样能用。</small>',
+    'She keeps all your detective tools. <b>Double-click her</b> and they pop out in a ring: notebook, vision, deduction board, timeline, memories, hints, the map… hover for what each does, click to use it.<br><small>Click her to say hi, drag her anywhere; ignore her too long and she dozes off. Keys J / V / K / T still work.</small>') });
+function mysterySteps() {
+  return [
+    { title: T('欢迎登船，侦探', 'Welcome aboard, detective'), icon: '🕵',
+      text: T('我是你的探案手记。这艘船上藏着一桩命案——花一分钟，我带你认识手边的探案工具。<br><small>随时按 Esc 跳过，左上角的 ? 可以再看一遍。</small>', "I'm your casebook. There is a murder hidden on this ship — give me a minute to show you your tools.<br><small>Esc skips at any time; the ? at the top left plays this again.</small>") },
+    { at: '#st-clock .chp', icon: '📜', title: T('本章说明', 'Chapter briefing'),
+      text: T('点章节名，随时重看这一章要做的所有事。旁边的数字是已完成的目标。', 'Click the chapter name to see everything this chapter asks of you. The number beside it shows how many objectives are done.') },
+    { at: '#st-goal', icon: '🎯', title: T('当前目标', 'Current objective'),
+      text: T('不知道下一步做什么？看这里。目标完成后会自动换成下一个。', 'Not sure what to do next? Look here. It moves on by itself when you finish one.') },
+    { at: '#st-clock .tm', icon: '🕰', title: T('船上时间', 'Ship time'),
+      text: T('现在几点、航行到第几天。四处走动时时间在流逝，对话和翻看线索本时会暂停。', 'The hour and the day of the voyage. Time passes while you walk around and stops while you talk or read.') },
+    covering() && { at: '#st-clock .st-sus', icon: '🩸', title: T('嫌疑', 'Suspicion'),
+      text: T('你有不能说的秘密。证据被人发现、回答露了马脚，嫌疑都会上升——到上限就会在终章被当众识破。', 'You have a secret. Found evidence and careless answers raise it — reach the limit and you are exposed at the showdown.') },
+    petStep(),
+    { at: '#roomhud .keys', icon: '🎮', title: T('走动和环顾', 'Moving around'),
+      text: T('W S 前进后退，A D 转身，按住 Shift 奔跑；拖动鼠标环顾四周。走近乘客或发光的物品，按 E 交谈、调查。', 'W S to walk, A D to turn, hold Shift to run; drag the mouse to look around. Walk up to a passenger or a glowing object and press E.') },
+    { at: '#st-mode [data-m=help]', icon: '❓', title: T('想再看一遍？', 'Want to see this again?'), last: T('开始探案！', 'Start investigating!'),
+      text: T('点这个问号，随时重看引导。现在，去和乘客们聊聊吧。', 'Click this question mark to replay the tour. Now go and talk to the passengers.') },
+  ].filter(Boolean);
+}
+const freeSteps = () => [
+  { title: T('嗨，欢迎来到梦幻之星号！', 'Hi, welcome to the Dream Star!'), icon: '🚢',
+    text: T('我是小海鸥，船上的向导。自由游览没有任务，也没有时间限制——想去哪儿就去哪儿。', "I'm Gull, your guide. Free exploring has no tasks and no clock — go wherever you like.") },
+  { at: '#st-mode', icon: '🔀', title: T('模式切换', 'Modes'),
+    text: T('「自由游览」和「剧情探案」随时切换；EN / 中 切换语言；? 再看一遍引导。', 'Switch between Explore and Mystery at any time; EN / 中 changes the language; ? replays this tour.') },
+  { at: '#status', icon: '☀️', title: T('天气与航程', 'Weather and distance'), key: 'W',
+    text: T('按 W 换一种天气，数字键 1~9 直接选：晴天、暴雨、极光……', 'Press W for new weather, or 1–9 to pick one: sunshine, storms, aurora…') },
+  { at: '#help', icon: '⌨️', title: T('航行操作', 'Sailing controls'),
+    text: T('← → 调船速，空格暂停，X 抛锚，C 切换视角，滚轮拉近拉远。', '← → for speed, Space to pause, X to drop anchor, C to change the camera, wheel to zoom.') },
+  { icon: '👆', title: T('登上游轮', 'Go aboard'),
+    text: T('点一下游轮看它的详细介绍，再点「走进船舱」就能上船逛。', 'Click the ship to read about it, then press “Step inside” to go aboard.') },
+  { at: '#music-ctl', icon: '🔊', title: T('音量', 'Volume'), last: T('出发！', 'Off we go!'),
+    text: T('音乐、音效、人声分开调，点小喇叭静音。', 'Music, sound effects and voices each have their own slider; click a speaker to mute.') },
+];
+const roomSteps = () => [
+  { at: '#room-name', icon: '📍', title: T('你在这里', 'You are here'), text: T('当前所在的舱室。', 'The room you are in.') },
+  !tourSeen('mystery') && { at: '#open-map', icon: '🗺', title: T('船舱地图', 'Deck map'), key: 'M', text: T('整艘船的平面图，点一个舱室就能过去。', 'The whole ship; click a room to go there.') },
+  { at: '#exit-room', icon: '⛵', title: T('返回游轮', 'Back to the voyage'), key: 'Esc', text: T('回到海上，从外面看整艘船。', 'Back out to sea, to see the whole ship.') },
+  !tourSeen('mystery') && { at: '#roomhud .keys', icon: '🎮', title: T('走动和环顾', 'Moving around'), text: T('W S 前进后退，A D 转身，按住 Shift 奔跑；拖动鼠标环顾四周。', 'W S to walk, A D to turn, hold Shift to run; drag the mouse to look around.') },
+  { icon: '🎲', title: T('船上的小游戏', 'Games on board'), last: T('去逛逛！', 'Go explore!'),
+    text: T('走近乘客按 E 打招呼。吧台的阿哲教你调酒，厨房的马可教你下厨，酒廊有钢琴和竖琴，还有 SPA、驾驶台……到处走走找找吧。', 'Walk up to someone and press E. Zhe at the bar teaches cocktails, Marco lets you cook, the lounge has a piano and a harp, and there is a spa, the bridge… go and find them.') },
+].filter(Boolean);
+
+let tourCalm = 0;
+function screenBusy() {
+  if (open.size || VN.busy || RP.on || hooks.modal?.() || document.hidden) return true;
+  if (document.getElementById('fade')?.classList.contains('on')) return true;
+  const ld = document.getElementById('loader'); if (ld && +getComputedStyle(ld).opacity > 0.05) return true;
+  const lg = document.getElementById('loading'); if (lg && lg.offsetParent && +getComputedStyle(lg).opacity > 0.05) return true;
+  return false;
+}
+function tourTick() {
+  if (tourOpen() || screenBusy()) { tourCalm = 0; return; }
+  if (++tourCalm < 2) return;               // wait for the screen to settle (cards often follow a moment later)
+  const inRoom = document.body.classList.contains('in-room');
+  if (hooks.active && S) {
+    if (!inRoom) return;
+    if (!tourSeen('mystery')) { runTour('mystery', mysterySteps(), { guide: 'mystery', onDone: toolsShown }); return; }
+    // tools that unlock later get a one-step introduction the first time they appear
+    for (const id of ['timeline', 'relive']) {
+      const st = hudStep(id, T('<br><small>✨ 新工具解锁</small>', '<br><small>✨ New tool unlocked</small>'));
+      if (st && !tourSeen('tool:' + id)) { pet?.react('cheer', T(`新工具：${st.title}！`, `New tool: ${st.title}!`)); runTour('tool:' + id, [st], { guide: 'mystery' }); return; }
+    }
+  } else if (!UI.title) {
+    if (inRoom) { if (!tourSeen('room')) runTour('room', roomSteps(), { guide: 'free' }); }
+    else if (!tourSeen('free') && !document.body.classList.contains('inspecting')) runTour('free', freeSteps(), { guide: 'free' });
+  }
+}
+// the full tour already introduced every tool on the HUD: don't announce those again later
+function toolsShown() { for (const id of ['timeline', 'relive']) if (S && hudTools().some((x) => x.id === id)) tourMark('tool:' + id); }
+function replayTour() {
+  const inRoom = document.body.classList.contains('in-room');
+  if (hooks.active && S) { if (inRoom) runTour('mystery', mysterySteps(), { guide: 'mystery', onDone: toolsShown }); else toast(T('进入船舱后才能看探案引导', 'The tour starts once you are inside the ship')); }
+  else if (inRoom) { tourReset(['room']); runTour('room', roomSteps(), { guide: 'free' }); }
+  else runTour('free', freeSteps(), { guide: 'free' });
+}
+
 function closeTitle() { if (UI.title) { open.delete(UI.title); UI.title.remove(); UI.title = null; } }
 
 // The role draw: every role is a card on a curved, sliding row with a pointer above the middle.
@@ -2334,12 +2552,15 @@ function startCase(k, quick = false) {
 // ---------- entry ----------
 export function initStory(a) {
   api = a;
-  const st = el('style'); st.textContent = CSS + REL_CSS + COMIC_CSS + OBSERVE_CSS + DECO_CSS + DEDUCE_CSS + SUMMARY_CSS + REPLAY_CSS + MEMORY_ACTS_CSS + TL_CSS + STAMP_CSS + LIES_CSS; document.head.append(st);
+  const st = el('style'); st.textContent = PET_CSS + CSS + REL_CSS + COMIC_CSS + OBSERVE_CSS + DECO_CSS + DEDUCE_CSS + SUMMARY_CSS + REPLAY_CSS + MEMORY_ACTS_CSS + TL_CSS + STAMP_CSS + LIES_CSS + TOUR_CSS; document.head.append(st);
   UI.hud = el('div'); UI.hud.id = 'st-hud'; document.body.append(UI.hud);
   UI.toast = el('div', 'st-toast'); document.body.append(UI.toast);
   UI.clock = el('div'); UI.clock.id = 'st-clock'; document.body.append(UI.clock);
   UI.mode = el('div'); UI.mode.id = 'st-mode'; document.body.append(UI.mode); drawMode();
   UI.goal = el('div'); UI.goal.id = 'st-goal'; UI.goal.style.display = 'none'; UI.goal.onclick = () => { if (S && !open.size) brief(); }; document.body.append(UI.goal);
+  setInterval(tourTick, 1200);
+  pet = createPet({ items: petItems, idleLines: petLines });
+  setInterval(petTick, 400);
   let ticks = 0;
   setInterval(() => {
     if (!hooks.active || !S || open.size || RP.on || document.hidden) return; // paused in menus, cards and conversations
