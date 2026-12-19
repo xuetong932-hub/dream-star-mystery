@@ -495,8 +495,10 @@ export class RoomScene {
     const el = this.renderer.domElement;
     let drag = null;
     let down = null;
-    el.addEventListener('pointerdown', (e) => { if (this.active) { drag = [e.clientX, e.clientY]; down = [e.clientX, e.clientY]; this.dragging = true; } });
-    addEventListener('pointerup', () => { drag = null; this.dragging = false; });
+    let dragId = null;   // 只跟随按下的那根手指，另一根手指在摇杆上时不影响视角
+    el.addEventListener('pointerdown', (e) => { if (this.active && dragId == null) { dragId = e.pointerId; drag = [e.clientX, e.clientY]; down = [e.clientX, e.clientY]; this.dragging = true; } });
+    const up = (e) => { if (e.pointerId !== dragId) return; dragId = null; drag = null; this.dragging = false; };
+    addEventListener('pointerup', up); addEventListener('pointercancel', up);
     // a click (not a drag) on a live screen opens it full-screen
     el.addEventListener('pointerup', (e) => {
       if (!this.active || !down || hooks.modal()) return;
@@ -510,7 +512,7 @@ export class RoomScene {
       el.style.cursor = this.screenAt(e) ? 'zoom-in' : '';
     });
     addEventListener('pointermove', (e) => {
-      if (!this.active || !drag) return;
+      if (!this.active || !drag || e.pointerId !== dragId) return;
       this.look -= (e.clientX - drag[0]) * 0.006;
       this.pitch = THREE.MathUtils.clamp(this.pitch + (e.clientY - drag[1]) * 0.004, 0.05, 1.2);
       drag = [e.clientX, e.clientY];
@@ -709,9 +711,11 @@ export class RoomScene {
     if (!this.active) return;
     const k = hooks.modal() ? {} : this.keys;
     this.storyTick?.(t);
-    const f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0);
-    const s = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0);
-    const run = k.ShiftLeft || k.ShiftRight;
+    let f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0);
+    let s = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0);
+    let run = k.ShiftLeft || k.ShiftRight;
+    const j = !hooks.modal() && this.joy;   // 手机虚拟摇杆（touch.js）
+    if (j && (j.f || j.s)) { f = j.f; s = j.s; run = run || j.run; }
     const o = this.char.obj;
     if (this.posed || this.tw) { this.updatePosed(dt, t, f || s); return; }
     // A / D turn the character; W / S walk along the way it faces.

@@ -12,10 +12,11 @@ import { Inspector } from './inspect.js';
 import { RoomScene } from './rooms.js';
 import { loadCharacter } from './character.js';
 import { T, EN } from './i18n.js';
+import { isTouch, initTouch } from './touch.js';
 
 // ---------- renderer / scene ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? 1 : 1.5));   // 手机画质：像素比压到 1
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -477,6 +478,7 @@ const loadingEl = $('loading');
   loadingEl.textContent = T('小人装载中…', 'Loading your sailor…');
   const player = await sailorP;
   rooms = new RoomScene(renderer, player);
+  initTouch(rooms);
   rooms.onDoor = (id) => goRoom(id); // walking through a door switches rooms
   window.__music = initMusic(() => ({
     title: hooks.titleOpen(), loading: loaderShownFor() > 2500, // short door-to-door loads keep the current music
