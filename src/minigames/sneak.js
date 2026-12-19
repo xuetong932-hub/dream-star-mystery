@@ -9,6 +9,7 @@
 // every level, with 1–3 stars.
 import { T } from '../i18n.js';
 import { play } from '../sfx.js';
+import { startSide, SIDE_CSS, hideLabels } from './sneak_side.js';
 
 const ON_KEY = 'dreamship.sneak.on', BEST_KEY = 'dreamship.sneak.best.v1';
 const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -36,6 +37,17 @@ export const LEVELS = {
     ok: T('没有一道光落在你身上。你推开那扇虚掩的门。', 'Not one beam of light fell on you. You push open the door on the latch.'),
     seen: T('黑暗里，有一道手电光，在你身上停了一下。', 'In the dark, a torch beam rested on you for a moment.'),
     dark: true, limit: 90, start: [1.1, 8.9], goal: [14.5, 1.2, T('虚掩的门', 'Door on the latch')],
+    // 横版（2.5D）：酒廊后门 → 套房走廊 → 船东套房那扇虚掩的门。x 是走廊上的米数。
+    side: {
+      len: 34, start: 1.4, goal: [31, T('虚掩的门', 'Door on the latch')], step: 'stepCarpet',
+      props: [{ k: 'cart', x: 4.6 }, { k: 'pillar', x: 7.4 }, { k: 'sofa', x: 10.2 }, { k: 'alcove', x: 13.2 }, { k: 'palm', x: 16.4 },
+        { k: 'pillar', x: 19.6 }, { k: 'sofa', x: 22.6 }, { k: 'alcove', x: 25.6 }, { k: 'cart', x: 28.2 }],
+      wit: [
+        { name: T('巡夜乘务员', 'Night steward'), body: 'npc_business', sil: true, light: 'torch', path: [6, 24], at: 11, speed: 1.05, wait: 2.2, look: true, range: 6.2, hear: 2.6 },
+        { name: T('举着手机的乘客', 'Passenger with a phone light'), body: 'npc_wine', sil: true, light: 'phone', path: [14.6, 18.4], speed: 0.6, wait: 2.6, look: true, range: 3.0, hear: 2.0 },
+        { name: T('值班服务生', 'Duty waiter'), body: 'npc_business', sil: true, light: 'candle', path: [33.2], face: -1, turn: [4.2, 3.4], range: 3.6, hear: 2.4 },
+      ],
+    },
     walls: [[0, 0, 13.6, 2.4], [15.4, 0, 0.6, 2.4], [2.2, 7.6, 13.8, 2.4],
       [3.2, 4.4, 1.2, 1.0, T('布草车', 'Linen cart'), 'cart'], [6.0, 2.4, 1.0, 1.5, T('立柱', 'Pillar'), 'pillar'], [6.0, 6.1, 1.0, 1.5, T('立柱', 'Pillar'), 'pillar'],
       [8.6, 4.2, 1.6, 1.4, T('沙发', 'Sofa'), 'sofa'], [11.4, 2.4, 0.9, 1.4, T('花架', 'Plants'), 'palm'], [11.4, 6.2, 0.9, 1.4, T('花架', 'Plants'), 'palm'], [13.1, 4.5, 0.9, 0.9, T('灯柱', 'Lamp'), 'lamp']],
@@ -54,6 +66,20 @@ export const LEVELS = {
     ok: T('门锁「嘀」地轻响了一声。走廊里，没有人回头。', 'The lock gives a soft beep. No one in the corridor turns round.'),
     seen: T('有人看见了一个穿纱丽的背影，停在船东的门前。', 'Someone saw a woman in a sari stop at the owner\'s door.'),
     start: [1.1, 0.8], goal: [14.5, 9.2, T('船东套房', "Owner's Suite")],
+    // 横版：SPA 那头 → 套房走廊 → 船东套房门口，按住 E 刷卡（要在门前站一会儿）
+    side: {
+      len: 34, start: 1.4, goal: [30.4, T('船东套房', "Owner's Suite")], swipe: 1.6, step: 'stepConcrete',
+      paper: 0x50676a, startDoor: 'door_spa', alcoveDoor: 'door_spa',
+      props: [{ k: 'cart', x: 4.4, label: T('毛巾车', 'towel cart') }, { k: 'plant', model: 'birdparadise', x: 7.4 }, { k: 'alcove', x: 10.4 },
+        { k: 'pedestal', x: 13.2 }, { k: 'plant', model: 'moneytree', x: 16.0, h: 1.75 }, { k: 'cabinet', x: 19.0 }, { k: 'sofa', x: 22.0 },
+        { k: 'alcove', x: 24.8 }, { k: 'palm', x: 27.4 }],
+      wit: [
+        { name: T('SPA 助理', 'SPA assistant'), body: 'npc_business', h: 1.65, sil: true, light: 'eyes', path: [9.0], face: -1, turn: [3.2, 2.8], range: 3.6, hear: 2.2 },
+        { name: T('客房服务员', 'Housekeeper'), body: 'npc_business', h: 1.72, sil: true, light: 'eyes', path: [12, 26], at: 20, speed: 0.85, wait: 1.8, look: true, range: 3.8, hear: 2.4 },
+        { name: T('艾拉', 'Ella'), body: 'npc_wine', light: 'eyes', path: [33.0], face: -1, turn: [3.6, 3.4], range: 4.0, hear: 2.2 },
+      ],
+      player: 'priya',
+    },
     walls: [[2.2, 0, 13.8, 1.6], [0, 8.4, 13.6, 1.6], [15.4, 8.4, 0.6, 1.6],
       [4.0, 4.2, 8.0, 1.6, T('中庭花坛', 'Planter'), 'planter'], [2.8, 6.4, 1.0, 1.0, T('毛巾车', 'Towel cart'), 'towelcart'],
       [13.2, 2.6, 1.0, 1.0, T('雕塑', 'Statue'), 'statue'], [8.6, 6.9, 1.2, 1.5, T('展示柜', 'Cabinet'), 'cabinet']],
@@ -72,6 +98,20 @@ export const LEVELS = {
     ok: T('你举起相机。没有人注意到，你早就等在这里。', 'You raise the camera. No one noticed you had been waiting there all along.'),
     seen: T('有人记住了：拍照之前，那个老摄影师一直盯着窗户。', 'Someone remembered: before the photo, the old photographer had been watching that window.'),
     start: [0.7, 5.0], goal: [15.2, 1.0, T('拍照位', 'Your spot')],
+    // 横版：餐厅门口 → 一张张宴会桌、喷泉 → 窗边的拍照位，站定等到 21:10（这几秒也不能被看见）
+    side: {
+      len: 35, start: 1.4, goal: [32.2, T('拍照位', 'Your spot')], wait: 5, waitAt: '21:10', window: true,
+      stamina: { walk: 1 / 8, crouch: 1 / 5, regen: 1 / 3.5, rest: 3 },   // 老人家：正常走 8 秒、蹲着走 5 秒就得歇 3 秒 step: 'stepWood',
+      paper: 0x5c4630, startDoor: 'door_dining', chandeliers: [10, 22.5],
+      props: [{ k: 'table', x: 5.0 }, { k: 'palm', x: 8.2 }, { k: 'table', x: 11.4 }, { k: 'fountain', x: 15.6 }, { k: 'table', x: 20.0 },
+        { k: 'pillar', x: 23.2 }, { k: 'table', x: 26.4 }, { k: 'plant', model: 'birdparadise', x: 29.6 }],
+      wit: [
+        { name: T('亚瑟', 'Arthur'), body: 'npc_business', light: 'eyes', path: [17.9], face: -1, turn: [5.0, 2.6], range: 5.4, hear: 2.0 },
+        { name: T('服务生', 'Waiter'), body: 'npc_business', h: 1.76, sil: true, light: 'eyes', path: [3.2, 30.6], at: 25, speed: 1.3, wait: 1.0, look: true, range: 3.6, hear: 2.6 },
+        { name: T('阿玛', 'Ama'), body: 'npc_africa', light: 'eyes', path: [12.6, 31.0], at: 14, speed: 1.6, wait: 0.8, look: true, range: 3.0, hear: 2.2 },
+      ],
+      player: 'hamid',
+    },
     walls: [[6.0, 0, 3.0, 0.9, T('自助台', 'Buffet'), 'buffet'],
       [3.0, 2.0, 1.4, 1.4, T('餐桌', 'Table'), 'table'], [3.0, 6.4, 1.4, 1.4, T('餐桌', 'Table'), 'table'], [6.5, 4.2, 1.4, 1.4, T('餐桌', 'Table'), 'table'],
       [9.5, 1.6, 1.4, 1.4, T('餐桌', 'Table'), 'table'], [9.5, 6.6, 1.4, 1.4, T('餐桌', 'Table'), 'table'], [12.6, 4.0, 1.4, 1.4, T('餐桌', 'Table'), 'table']],
@@ -90,6 +130,19 @@ export const LEVELS = {
     ok: T('楼梯在你脚下吱呀了一声。身后，没有人。', 'The stairs creak under your feet. Behind you, no one.'),
     seen: T('有一双眼睛，看见船长一个人往包厢那边走。', 'A pair of eyes saw the captain walking off toward the boxes alone.'),
     dark: true, start: [0.8, 0.9], goal: [15.2, 9.1, T('包厢楼梯', 'Stairs to the boxes')],
+    // 横版：风暴夜的剧院，从侧门穿过一排排座椅、舞台前，走到通往包厢的楼梯。闪电一亮，谁都看得很远。
+    side: {
+      len: 35, start: 1.4, goal: [31.6, T('包厢楼梯', 'Stairs to the boxes')], storm: true, stairs: true, step: 'stepCarpet',
+      floor: 'floor_theater.jpg', paper: 0x3a1a22, startDoor: 'door_theater', alcoveDoor: 'curtain', backdrop: [22.6, 28.6],
+      props: [{ k: 'seats', x: 5.0 }, { k: 'pillar', x: 8.2 }, { k: 'seats', x: 11.2 }, { k: 'seats', x: 14.6 },
+        { k: 'alcove', x: 17.8, label: T('帘子后面', 'behind the curtain') }, { k: 'seats', x: 21.0 }, { k: 'pillar', x: 24.4 }, { k: 'clock', x: 29.0 }],
+      wit: [
+        { name: T('娜菲', 'Nafi'), body: 'npc_egypt', light: 'eyes', path: [13.0], face: 1, turn: [4.0, 3.0], range: 2.6, hear: 2.8 },
+        { name: T('夜班乘务员', 'Night steward'), body: 'npc_business', sil: true, light: 'torch', path: [3.5, 23.5], at: 18, speed: 1.0, wait: 2.0, look: true, range: 6.0, hear: 2.6 },
+        { name: T('伊恩', 'Ian'), body: 'npc_piper', light: 'candle', path: [26.6], face: -1, turn: [5.0, 2.6], range: 4.2, hear: 2.4 },
+      ],
+      player: 'captain',
+    },
     walls: [[3.0, 3.0, 9.0, 0.6, T('座椅', 'Seats'), 'seats'], [3.0, 4.7, 9.0, 0.6, T('座椅', 'Seats'), 'seats'], [3.0, 6.4, 9.0, 0.6, T('座椅', 'Seats'), 'seats'],
       [13.0, 1.4, 3.0, 4.2, T('舞台', 'Stage'), 'stage'], [5.0, 8.4, 1.2, 1.6, T('立柱', 'Pillar'), 'pillar'], [9.6, 8.4, 1.2, 1.6, T('立柱', 'Pillar'), 'pillar']],
     wit: [
@@ -106,6 +159,19 @@ export const LEVELS = {
     ok: T('钟摆后面的旋钮转了半圈。没有人看见。', 'The knob behind the pendulum turns half a circle. No one saw.'),
     seen: T('前排有个孩子，一直盯着你和那座大钟。', 'A child in the front row kept watching you, and the big clock.'),
     start: [15.2, 9.1], goal: [0.9, 0.9, T('大钟', 'The clock'), 'clock'],
+    // 横版：从舞台后面（右边）溜到观众席左边那座大钟前，按住 E 把它拨快十五分钟——拨的时候钟里会咔哒响
+    side: {
+      len: 35, start: 32.8, goal: [2.4, T('大钟', 'The clock')], swipe: 2.6, swipeNoise: true, goalClock: true, step: 'stepCarpet',
+      floor: 'floor_theater.jpg', paper: 0x3a1a22, startDoor: false, alcoveDoor: 'curtain', backdrop: [26.4, 34.6], chandeliers: [9.5, 20.5], amb: 1.6,
+      props: [{ k: 'alcove', x: 5.6, label: T('帘子后面', 'behind the curtain') }, { k: 'seats', x: 8.8 }, { k: 'pillar', x: 12.0 }, { k: 'seats', x: 15.4 },
+        { k: 'seats', x: 19.0 }, { k: 'seats', x: 22.6 }, { k: 'palm', x: 25.4 }, { k: 'alcove', x: 30.4, label: T('侧幕后面', 'behind the wings') }],
+      wit: [
+        { name: T('舞台工作人员', 'Stagehand'), body: 'npc_business', h: 1.72, sil: true, light: 'eyes', path: [28.2, 22.6], at: 26.5, speed: 0.9, wait: 1.6, look: true, range: 3.4, hear: 2.4 },
+        { name: T('樱', 'Sakura'), body: 'npc_kimono', light: 'eyes', path: [13.6], face: 1, turn: [3.6, 3.0], range: 3.6, hear: 2.2 },
+        { name: T('引座员', 'Usher'), body: 'npc_business', h: 1.78, sil: true, light: 'eyes', path: [3.8, 21.0], at: 10, speed: 1.2, wait: 1.0, look: true, range: 3.6, hear: 2.6 },
+      ],
+      player: 'npc_piper',
+    },
     walls: [[4.0, 3.0, 8.0, 0.6, T('座椅', 'Seats'), 'seats'], [4.0, 4.8, 8.0, 0.6, T('座椅', 'Seats'), 'seats'], [4.0, 6.6, 8.0, 0.6, T('座椅', 'Seats'), 'seats'],
       [13.4, 0, 2.6, 6.0, T('幕布', 'Curtain'), 'curtain'], [2.0, 4.2, 0.9, 0.9, T('立柱', 'Pillar'), 'pillar']],
     wit: [
@@ -137,7 +203,7 @@ const W = 16, H = 10, R = 0.3, SPEED = 3.0, CREEP = 0.5, NOTICE = 0.6;
 let root = null, st = null, raf = 0;
 export const sneakOpen = () => !!root;
 
-const CSS = `
+const CSS = SIDE_CSS + `
 #mg-sneak{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(ellipse at 50% 40%,#1b2340,#05070f 75%);font-family:"Microsoft YaHei",system-ui,sans-serif;color:#f4ead2;user-select:none}
 #mg-sneak .bar{display:flex;align-items:center;gap:10px;width:min(1100px,96vw);font-size:14px}
 #mg-sneak .bar .tt{font-size:18px;color:#ffd98a;letter-spacing:2px}#mg-sneak .bar .sp{flex:1}
@@ -179,6 +245,7 @@ export function openSneak(opts = {}) {
 }
 function closeSneak(seen) {
   if (!root) return;
+  stopSide();
   removeEventListener('keydown', onKey, true); removeEventListener('keyup', onKeyUp, true);
   cancelAnimationFrame(raf);
   const r = root, story = st.story; root = null; st = null;
@@ -198,6 +265,8 @@ const starsOf = (seen, time, L) => (seen === 0 ? (time <= (L.par || 45) ? 3 : 2)
 const levelIds = () => (st.only || Object.keys(LEVELS));
 
 function menu() {
+  if (!root) return;   // already closing
+  stopSide();
   st.g = null;
   levelIds().forEach((id) => { const L = LEVELS[id]; if (!art.has(A + L.cover)) { pic(A + L.cover); art.get(A + L.cover).onload = () => root && !st.g && st.view === 'menu' && menu(); } });
   st.view = 'menu';
@@ -212,7 +281,9 @@ function menu() {
 }
 
 function intro(id) {
+  if (!root) return;
   const L = LEVELS[id];
+  stopSide();
   st.g = null; st.lastId = id;
   const prac = st.story?.practice;
   st.view = 'intro'; preload(L);
@@ -220,7 +291,8 @@ function intro(id) {
   root.innerHTML = `<div class="card" style="position:static;background:none"><div>
     ${cv ? `<div class="banner" style="background-image:url(${A}${L.cover})"></div>` : ''}<small>${L.time} · ${L.place}${prac ? T(' · 练习', ' · practice') : ''}</small><h2>${L.icon} ${L.title}</h2>
     <p>${L.intro}</p>
-    <div class="rules">${T('🎯 走到金色的目标点。<br>🔦 四周一片漆黑，只有你手里的手电筒照亮前方一小片——鼠标指到哪儿，手电筒就照向哪儿。<br>🗺 右上角的小地图标出了目击者在哪、朝哪边看（扇形），家具会挡住视线；被人盯上时，你头上的「？」会慢慢变满，满了就是被看到了。<br>⌨ WASD / 方向键移动，按住 Shift 蹑手蹑脚：走得慢，但不容易被注意到。也可以按住鼠标，往鼠标的方向走。',
+    <div class="rules">${L.side ? T('🎯 一路走到目标（⭐）。<br>👁 每个目击者面前有一道光（视野），地上的蓝圈是他的听觉范围。光照到你，头上的「？」会慢慢变满。<br>🛋 按住 Shift 蹲下慢走：几乎没有脚步声，躲在沙发这类矮家具后面别人看不到你；站在柱子、盆栽后面也能藏住。按 E 躲进' + hideLabels(L.side) + '。<br>🏃 被看清了，对方会喊一声追过来——赶快躲好、让他跟丢就不算数；被他走到跟前，就算被看到了。<br>⌨ A / D 或 ← / → 移动。' + (L.side.swipe ? (L.side.goalClock ? '<br>🕰 到了大钟前按住 E，把分针拨快十五分钟。拨的时候钟里会咔哒咔哒响——附近的人听得见。' : '<br>💳 到了门口按住 E 刷卡——刷卡要在门前站一会儿，别让人看见你站在那扇门前。') : '') + (L.side.wait ? `<br>📷 到了拍照位要站定等到 ${L.side.waitAt}（蹲着也行），这几秒里也不能被人看见。` : '') + (L.side.stamina ? '<br>🫁 哈米德上了年纪：走一段路就喘（顶上的体力条），用完了会停下来喘口气，那几秒动不了。蹲着走更累。站着不动、躲着的时候能慢慢回气——找好地方歇脚。' : '') + (L.side.storm ? '<br>⚡ 外面是暴风雨：窗户先闪一下，紧接着就是闪电。闪电亮起的那一瞬间，所有人都看得很远——看到窗户一闪，就赶快躲好。' : ''),
+      '🎯 Make your way to the goal (⭐).<br>👁 Each witness has a light in front of them (what they see); the blue ring on the floor is how far they hear. If the light catches you, the "?" over their head fills up.<br>🛋 Hold Shift to crouch: almost silent, and low furniture like a sofa hides you; pillars and plants hide you standing. Press E to hide (' + hideLabels(L.side) + ').<br>🏃 If they make you out, they shout and come after you — hide and let them lose you and it doesn\'t count; if they reach you, you have been seen.<br>⌨ A / D or ← / → to move.' + (L.side.swipe ? (L.side.goalClock ? '<br>🕰 At the clock, hold E to move the minute hand fifteen minutes on. The works click as you turn it — anyone close by can hear.' : '<br>💳 At the door, hold E to swipe the card — it takes a moment, and no one must see you standing at that door.') : '') + (L.side.wait ? `<br>📷 At your spot, stand still until ${L.side.waitAt} (crouching is fine) — and no one may see you in those seconds either.` : '') + (L.side.stamina ? '<br>🫁 Hamid is old: walking wears him out (the breath bar at the top). When it runs out he stops to catch his breath and cannot move for a few seconds. Crouching is harder still. Standing still or hiding, he gets his breath back — pick your resting places.' : '') + (L.side.storm ? '<br>⚡ There is a storm outside: the windows flicker, then the lightning comes. While it flashes everyone sees a long way — when the windows flicker, get into cover.' : '')) : T('🎯 走到金色的目标点。<br>🔦 四周一片漆黑，只有你手里的手电筒照亮前方一小片——鼠标指到哪儿，手电筒就照向哪儿。<br>🗺 右上角的小地图标出了目击者在哪、朝哪边看（扇形），家具会挡住视线；被人盯上时，你头上的「？」会慢慢变满，满了就是被看到了。<br>⌨ WASD / 方向键移动，按住 Shift 蹑手蹑脚：走得慢，但不容易被注意到。也可以按住鼠标，往鼠标的方向走。',
       '🎯 Reach the gold marker.<br>🔦 It is dark: only your torch lights a little way ahead — it points wherever your mouse points.<br>🗺 The little map at the top right shows where each witness is and which way they look (the cone); furniture blocks their view. When someone is watching you the "?" over your head fills up — full, and they have seen you.<br>⌨ WASD / arrow keys to move; hold Shift to creep: slower, but harder to notice. Or hold the mouse button to walk toward the pointer.')}
     ${st.story ? (prac ? T('<br>📝 这是练习：结果不会再影响你的嫌疑。', '<br>📝 Practice: the result no longer changes your suspicion.') : T('<br>⚖ 这一次会算数：没被任何人看到，嫌疑 −1；每被一个人看到，嫌疑 +1（最多 +2）。', '<br>⚖ This one counts: seen by no one, suspicion −1; each person who sees you, +1 (at most +2).')) : ''}
     ${L.limit ? T(`<br>⏱ 只有 ${L.limit} 秒，灯一亮，所有人都会看见你。`, `<br>⏱ You have ${L.limit} seconds; when the lights come on, everyone sees you.`) : ''}</div>
@@ -229,8 +301,16 @@ function intro(id) {
   root.querySelector('[data-back]')?.addEventListener('click', menu);
 }
 
+function stopSide() { if (st?.side) { st.side.dispose(); st.side = null; } }
 function start(id) {
   const L = LEVELS[id];
+  stopSide();
+  if (L.side) {
+    st.keys.clear(); st.view = 'game'; st.cx = null;
+    st.side = startSide(root, L, id, { keys: st.keys, practice: !!st.story?.practice, free: !st.story, back: () => intro(id), flash: flashMsg, hud, finish });
+    st.g = st.side.g; hud();
+    return;
+  }
   root.innerHTML = `<div class="bar"><span class="tt">${L.icon} ${L.title}</span><span class="sp"></span>
       ${st.story?.practice ? `<span class="chip prac">${T('练习', 'Practice')}</span>` : ''}
       <span class="chip" data-t></span><span class="chip" data-seen></span>${!st.story ? `<button data-x title="${T('返回（Esc）', 'Back (Esc)')}">✕</button>` : ''}</div>
@@ -287,6 +367,7 @@ function sees(L, w, x, y) {
 let last = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - (last || now)) / 1000); last = now;
+  if (st?.side) { st.side.update(dt, now / 1000); return; }
   const g = st?.g; if (!g || !st.cx) return;
   if (!g.done) step(g, dt);
   draw(g, now / 1000);
@@ -336,9 +417,10 @@ function step(g, dt) {
   if (Math.hypot(g.p.x - L.goal[0], g.p.y - L.goal[1]) < 0.65) finish(g, false);
   hud();
 }
-function flashMsg(text) {
-  const m = el('div', '', text);
-  m.style.cssText = 'position:absolute;top:16%;left:50%;transform:translateX(-50%);padding:8px 18px;border-radius:999px;background:rgba(120,20,20,.9);border:1px solid #ff9f86;font-weight:700;pointer-events:none;transition:opacity .5s';
+function flashMsg(text, kind) {
+  root.querySelectorAll('.flash').forEach((f) => f.remove());   // one message at a time
+  const m = el('div', 'flash', text);
+  m.style.cssText = `position:absolute;top:16%;left:50%;transform:translateX(-50%);padding:8px 18px;border-radius:999px;background:${kind === 'warn' ? 'rgba(120,70,10,.92)' : 'rgba(120,20,20,.9)'};border:1px solid ${kind === 'warn' ? '#ffcf70' : '#ff9f86'};font-weight:700;pointer-events:none;transition:opacity .5s;z-index:5`;
   root.append(m); setTimeout(() => { m.style.opacity = '0'; }, 1100); setTimeout(() => m.remove(), 1700);
 }
 
