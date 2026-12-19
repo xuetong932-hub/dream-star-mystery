@@ -78,7 +78,7 @@ export function initTouch(rooms) {
 
   // 移动操控：圆形摇杆 或 上下左右方向键，放左手或右手，玩家自己选（存在本机）
   const CFG_KEY = 'dreamship.touch.controls.v1';
-  let cfg = { style: 'joy', side: 'right' };
+  let cfg = { style: 'joy', side: 'left' };
   try { cfg = { ...cfg, ...JSON.parse(localStorage.getItem(CFG_KEY) || '{}') }; } catch {}
   const html = document.documentElement;
   const pad = document.createElement('div'); pad.id = 'pad';
