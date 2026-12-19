@@ -1,7 +1,8 @@
 // 金色穹顶餐厅 · 服务生小游戏 (free-explore mode only; opened at the dining room's welcome card).
 // You are the waiter: seat guests from the door, take their orders, pick the food up at
 // Marco's kitchen pass and the drinks at Zhe's bar, carry them (two hands) to the right
-// table, collect the bill and clear the table. Every guest group has a patience bar that
+// table, collect the bill and clear the table. Played night by night (7 nights, upgrade
+// shop, streak bonus) like the galley and the bar. Every guest group has a patience bar that
 // drains while it waits on you; empty → they leave angry.
 // Art is cut by 小游戏/工具/cut_waiter.py into assets/minigame/waiter/.
 import { T } from '../i18n.js';
@@ -64,10 +65,27 @@ const CAST = [
 ];
 const face = (c, angry) => (c.story ? `${P}${c.k}_${angry ? 'angry' : 'chibi'}.png` : `${A}${c.k}${angry ? '_angry' : ''}.png`);
 
-const DIFF = {
-  easy: { n: T('悠闲', 'Relaxed'), drain: 1, gap: [9, 13], shift: 180 },
-  normal: { n: T('高峰', 'Rush Hour'), drain: 1.4, gap: [6.5, 9.5], shift: 180 },
+// Seven nights like the galley and the bar: each one busier (faster-draining
+// patience, groups closer together, longer service, more tables open). Reach
+// the takings goal to unlock the next. Upgrades come from the shared wallet.
+const NIGHT_KEY = 'dreamship.waiter.night.v1', NBEST_KEY = 'dreamship.waiter.nightbest.v1', UPG_KEY = 'dreamship.waiter.upgrades.v1';
+const NIGHTS = [
+  { n: T('启航之夜', 'Sailing Night'),    drain: 0.8,  gap: [10, 14], shift: 150, tables: 4, goal: 160 },
+  { n: T('海风之夜', 'Sea Breeze Night'), drain: 0.9,  gap: [9, 13],  shift: 165, tables: 5, goal: 220 },
+  { n: T('爵士之夜', 'Jazz Night'),       drain: 1.0,  gap: [8, 12],  shift: 180, tables: 6, goal: 280 },
+  { n: T('满月之夜', 'Full Moon Night'),  drain: 1.1,  gap: [7.5, 11], shift: 180, tables: 6, goal: 330 },
+  { n: T('化装舞会', 'Masquerade'),       drain: 1.2,  gap: [7, 10],  shift: 190, tables: 6, goal: 380 },
+  { n: T('船长晚宴', "Captain's Gala"),   drain: 1.32, gap: [6.5, 9.5], shift: 200, tables: 6, goal: 430 },
+  { n: T('告别之夜', 'Farewell Night'),   drain: 1.45, gap: [6, 9],   shift: 210, tables: 6, goal: 500 },
+];
+const UPG = {
+  bread: { n: T('餐前面包篮', 'Bread Baskets'), ic: '🥖', cost: [40, 80, 140], d: (l) => T(`客人耐心掉得慢 ${10 * l}%`, `Patience drains ${10 * l}% slower`) },
+  shoes: { n: T('软底皮鞋', 'Soft-Soled Shoes'), ic: '👞', cost: [50, 100, 160], d: (l) => T(`走路快 ${12 * l}%`, `Walk ${12 * l}% faster`) },
+  bell:  { n: T('传菜铃', 'Service Bell'),       ic: '🔔', cost: [60, 120],      d: (l) => T(`出餐、调酒快 ${15 * l}%`, `Food and drinks ${15 * l}% faster`) },
+  tray:  { n: T('大号托盘', 'Big Tray'),         ic: '🍽', cost: [150],          d: () => T('一次能拿 3 份餐', 'Carry 3 plates at once') },
 };
+const upg = () => ({ bread: 0, shoes: 0, bell: 0, tray: 0, ...lsGet(UPG_KEY, {}) });
+const nightOpen = () => Math.max(1, Math.min(NIGHTS.length, lsGet(NIGHT_KEY, 1)));
 // patience drain per second while the group waits on you
 const DRAIN = { queue: 2.4, order: 3.0, food: 1.6, bill: 3.4 };
 
@@ -146,6 +164,26 @@ const CSS = `
 #mg-wt .chips{display:flex;gap:8px;justify-content:center;margin:10px 0}
 #mg-wt .chip{background:rgba(0,0,0,.3);border:1px solid rgba(227,181,82,.5);color:#f5e6c4;border-radius:14px;padding:5px 14px;font-size:14px}
 #mg-wt .chip.on{background:#e3b552;color:#2a1b05;font-weight:bold}
+#mg-wt .wt-nights{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0 6px}
+#mg-wt .wt-nights button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;border-radius:12px;border:1px solid rgba(227,181,82,.6);background:rgba(255,255,255,.05);color:#f5e6c4;transition:background .12s,transform .12s}
+#mg-wt .wt-nights button:hover:not(:disabled){background:rgba(227,181,82,.15);transform:translateY(-2px)}
+#mg-wt .wt-nights button.ok{background:rgba(227,181,82,.18);border-color:#e3b552}
+#mg-wt .wt-nights button:disabled{opacity:.45;cursor:default;filter:grayscale(.6)}
+#mg-wt .wt-nights b{font-size:15px;color:#e3b552}
+#mg-wt .wt-nights i{font-style:normal;font-size:13px}
+#mg-wt .wt-nights small{font-size:11.5px;color:#cbb88f}
+#mg-wt .wt-utag{display:inline-block;background:rgba(227,181,82,.15);border:1px solid rgba(227,181,82,.4);border-radius:4px;padding:0 6px;margin:2px 4px 0 0;font-size:12.5px}
+#mg-wt .wt-shoplist{display:flex;flex-direction:column;gap:8px;margin-top:10px;text-align:left}
+#mg-wt .wt-upg{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.05);border:1px solid rgba(227,181,82,.4);border-radius:12px;padding:8px 12px}
+#mg-wt .wt-upg>div{flex:1;min-width:0}
+#mg-wt .wt-upg .ic{font-size:28px}
+#mg-wt .wt-upg small{color:#e3b552;font-weight:bold}
+#mg-wt .wt-upg .d{font-size:12.5px;color:#d9c8a2;margin-top:2px}
+#mg-wt .wt-upg .max{font-size:13px;color:#9fe0a5;font-weight:bold}
+#mg-wt .wt-btn:disabled{opacity:.45;cursor:default}
+#mg-wt .wt-goal{font-size:16px;border-radius:10px;padding:8px 12px;margin:8px auto;max-width:420px}
+#mg-wt .wt-goal.ok{background:rgba(120,200,130,.15);color:#9fe0a5}
+#mg-wt .wt-goal.no{background:rgba(220,110,80,.15);color:#f2a58a}
 #mg-wt .stars{font-size:34px;letter-spacing:6px}
 #mg-wt .stars .off{filter:grayscale(1);opacity:.3}
 #mg-wt .toast{position:absolute;left:50%;top:106px;transform:translateX(-50%);background:rgba(30,18,10,.92);border:1px solid #e3b552;border-radius:10px;padding:8px 18px;z-index:12;font-size:15px;pointer-events:none}
@@ -169,7 +207,7 @@ export function openWaiter() {
   if (!document.getElementById('mg-wt-css')) { const s = el('style'); s.id = 'mg-wt-css'; s.textContent = CSS; document.head.append(s); }
   root = el('div'); root.id = 'mg-wt';
   document.body.append(root);
-  st = { coins: lsGet(COIN_KEY, 0), diff: 'easy', g: null };
+  st = { coins: lsGet(COIN_KEY, 0), g: null };
   addEventListener('keydown', onKey, true);
   addEventListener('resize', onResize);
   play('bell', { vol: 0.4 });
@@ -186,7 +224,7 @@ function closeWaiter() {
 function onKey(e) {
   if (e.code !== 'Escape') return;
   e.stopPropagation();
-  const pop = root.querySelector('.wt-pop[data-esc]');
+  const pop = [...root.querySelectorAll('.wt-pop[data-esc]')].pop();   // the topmost one (the shop sits over the result card)
   if (pop) { pop.remove(); if (st.g) st.g.paused = false; return; }
   if (st.g && !st.g.over) pauseMenu(); else closeWaiter();
 }
@@ -203,7 +241,6 @@ function topbar() {
 function menu() {
   cancelAnimationFrame(raf);
   st.g = null;
-  const best = lsGet(BEST_KEY, {});
   root.innerHTML = topbar() + `<div class="wt-stage"><div class="wt-world"></div></div>
     <div class="wt-pop"><div class="wt-card">
       <div style="display:flex;gap:16px;align-items:center;text-align:left">
@@ -220,12 +257,11 @@ function menu() {
         <div><img src="${A}coins.png">${T('⑥ 客人越满意，<br>小费越多', '⑥ Happier guests<br>tip more')}</div>
       </div>
       <p style="font-size:13px;color:#d9c8a2">${T('可以连续点好几个目标，服务生会按顺序去做；两只手最多拿 2 份餐。客人头上的条是耐心，等太久会生气离开。', 'Click several targets in a row and the waiter does them in order; two hands = two plates. The bar over each group is patience — wait too long and they storm off.')}</p>
-      <div class="chips">${Object.entries(DIFF).map(([k, d]) => `<button class="chip${st.diff === k ? ' on' : ''}" data-d="${k}">${d.n}${best[k] ? ` · ${'⭐'.repeat(best[k].stars)} ${best[k].inc}` : ''}</button>`).join('')}</div>
-      <button class="wt-btn gold" data-a="start" style="font-size:17px;padding:10px 30px">${T('开始营业', 'Open the restaurant')}</button>
+      <p style="font-size:13px;color:#d9c8a2">${T('一共七晚，一晚比一晚忙。营业额达到目标就解锁下一晚，金币可以买升级；连续几桌都满意离开有连单奖励。', 'Seven nights, each busier. Reach the takings goal to unlock the next, spend coins on upgrades, and earn a streak bonus for happy tables in a row.')}</p>
+      <button class="wt-btn gold" data-a="start" style="font-size:17px;padding:10px 30px">${T('选一晚开始营业 →', 'Pick a night →')}</button>
     </div></div>`;
   root.querySelector('[data-a=close]').onclick = closeWaiter;
-  root.querySelectorAll('[data-d]').forEach((b) => b.onclick = () => { st.diff = b.dataset.d; menu(); });
-  root.querySelector('[data-a=start]').onclick = startShift;
+  root.querySelector('[data-a=start]').onclick = () => { play('click', { vol: 0.45 }); nights(); };
   const mp = root.querySelector('.wt-pop'); mp.addEventListener('click', (e) => { if (e.target === mp) closeWaiter(); });
   fit();
 }
@@ -274,16 +310,74 @@ function wireCamera() {
     if (z === 'fit') fit(false); else zoomAt(z === 'in' ? 1.25 : 0.8, r.width / 2, r.height / 2); };
 }
 
+// ---------- nights & shop ----------
+function nights() {
+  cancelAnimationFrame(raf);
+  st.g = null;
+  const open = nightOpen(), best = lsGet(NBEST_KEY, {}), u = upg();
+  root.innerHTML = topbar() + `<div class="wt-stage"><div class="wt-world"></div></div>
+    <div class="wt-pop"><div class="wt-card">
+      <h3>🌙 ${T('七晚航程', 'A Seven-Night Voyage')}</h3>
+      <p style="font-size:13.5px;color:#d9c8a2">${T('一晚比一晚忙：客人来得更密、更没耐心，营业时间更长，开的桌子更多。营业额达到目标，就解锁下一晚。', 'Each night is busier: guests come faster with less patience, service runs longer and more tables open. Reach the takings goal to unlock the next.')}</p>
+      <div class="wt-nights">${NIGHTS.map((N, i) => {
+        const k = i + 1, lock = k > open, b = best[k] || 0, ok = b >= N.goal;
+        return `<button data-night="${k}" ${lock ? 'disabled' : ''} class="${ok ? 'ok' : ''}">
+          <b>${lock ? '🔒' : ok ? '🏅' : '🌙'} ${T(`第 ${k} 晚`, `Night ${k}`)}</b><i>${N.n}</i>
+          <small>${T(`${N.tables} 张桌 · 目标`, `${N.tables} tables · goal`)} ${N.goal}</small>
+          <small>${lock ? T('未解锁', 'Locked') : T('最佳', 'Best') + ' ' + b}</small></button>`;
+      }).join('')}</div>
+      <p style="font-size:13px;margin:6px 0 0">${T('已有升级', 'Upgrades')}：${Object.entries(UPG).map(([k, U]) => `<span class="wt-utag" title="${U.n}">${U.ic} ${u[k]}/${U.cost.length}</span>`).join('')}</p>
+      <div style="margin-top:12px;display:flex;gap:10px;justify-content:center">
+        <button class="wt-btn gold" data-a="shop">🛒 ${T('升级商店', 'Upgrade Shop')}</button>
+        <button class="wt-btn" data-a="back">${T('返回', 'Back')}</button></div>
+    </div></div>`;
+  root.querySelector('[data-a=close]').onclick = closeWaiter;
+  root.querySelectorAll('[data-night]').forEach((b) => b.onclick = () => { play('click', { vol: 0.45 }); startShift(+b.dataset.night); });
+  root.querySelector('[data-a=shop]').onclick = () => { play('pageFlip', { vol: 0.5 }); shop(nights); };
+  root.querySelector('[data-a=back]').onclick = () => { play('click', { vol: 0.45 }); menu(); };
+  fit();
+}
+// the upgrade shop (a popup over whatever screen opened it; back() redraws that screen)
+function shop(back) {
+  root.querySelector('.wt-shop')?.remove();
+  const u = upg(), pop = el('div', 'wt-pop wt-shop'); pop.dataset.esc = '1'; pop.style.zIndex = 11;
+  pop.innerHTML = `<div class="wt-card"><h3>🛒 ${T('升级商店', 'Upgrade Shop')}</h3>
+    <p style="font-size:13px;color:#d9c8a2">${T('金币和厨房、酒廊共用。买下的升级只在服务生营业里生效。', 'Coins are shared with the galley and the bar. Upgrades only work on the restaurant floor.')}</p>
+    <div class="wt-shoplist">${Object.entries(UPG).map(([k, U]) => {
+      const l = u[k], max = l >= U.cost.length, price = U.cost[l];
+      return `<div class="wt-upg"><span class="ic">${U.ic}</span><div><b>${U.n}</b> <small>Lv ${l}/${U.cost.length}</small>
+        <div class="d">${l ? U.d(l) : T('还没有', 'Not owned yet')}${max ? '' : ` → <b>${U.d(l + 1)}</b>`}</div></div>
+        ${max ? `<span class="max">${T('已满级', 'Maxed')}</span>` : `<button class="wt-btn ${st.coins >= price ? 'gold' : ''}" data-buy="${k}" ${st.coins >= price ? '' : 'disabled'}>🪙 ${price}</button>`}</div>`;
+    }).join('')}</div>
+    <button class="wt-btn" data-a="close-shop" style="margin-top:12px">${T('关闭', 'Close')}</button></div>`;
+  root.append(pop);
+  const done = () => { pop.remove(); back?.(); };
+  pop.querySelector('[data-a=close-shop]').onclick = () => { play('click', { vol: 0.45 }); done(); };
+  pop.addEventListener('click', (e) => { if (e.target === pop) done(); });
+  pop.querySelectorAll('[data-buy]').forEach((b) => b.onclick = () => {
+    const k = b.dataset.buy, U = UPG[k], uu = upg(), price = U.cost[uu[k]];
+    st.coins = lsGet(COIN_KEY, 0);
+    if (price == null || st.coins < price) return toast(T('金币不够', 'Not enough coins'));
+    st.coins -= price; lsSet(COIN_KEY, st.coins); uu[k]++; lsSet(UPG_KEY, uu);
+    play('spinWin', { vol: 0.45 });
+    const cn = root.querySelector('[data-coins]'); if (cn) cn.textContent = st.coins;
+    toast(`${U.ic} ${U.n} Lv ${uu[k]}`);
+    shop(back);
+  });
+}
+
 // ---------- shift ----------
-function startShift() {
-  const D = DIFF[st.diff];
+function startShift(night = 1) {
+  const N = NIGHTS[night - 1], u = upg();
+  const D = { drain: N.drain * (1 - 0.1 * u.bread), gap: N.gap, shift: N.shift };
   root.innerHTML = topbar() + `<div class="wt-stage"><div class="wt-world" data-w></div></div><div class="tip" data-tip></div>`;
   st.view = null;
   root.querySelector('[data-a=close]').onclick = () => pauseMenu();
   root.querySelectorAll('[data-hud]').forEach((e) => e.style.display = '');
   const w = root.querySelector('[data-w]');
-  const g = st.g = { D, t: 0, next: 1, queue: [], tables: TABLES.map((t) => ({ ...t, s: 'free', grp: null, el: null })), items: [], hands: [],
-    wt: { x: SPOT.door[0], y: SPOT.door[1] + 40, face: 1 }, jobs: [], cur: null, sel: null, inc: 0, tips: 0, served: 0, angry: 0, uid: 0, over: false, paused: false, last: performance.now() };
+  const g = st.g = { D, N, night, t: 0, next: 1, queue: [], tables: TABLES.slice(0, N.tables).map((t) => ({ ...t, s: 'free', grp: null, el: null })), items: [], hands: [],
+    wt: { x: SPOT.door[0], y: SPOT.door[1] + 40, face: 1 }, jobs: [], cur: null, sel: null, inc: 0, tips: 0, served: 0, angry: 0, uid: 0, over: false, paused: false, last: performance.now(),
+    combo: 0, bestCombo: 0, bonus: 0, speed: SPEED * (1 + 0.12 * u.shoes), cook: 1 + 0.15 * u.bell, handsMax: u.tray ? 3 : 2 };
   // staff behind the counters
   const marco = el('img', 'ent staff'); marco.src = `${P}npc_chef_chibi.png`; w.append(marco); pos(marco, 250, 268, 300);
   const zhe = el('img', 'ent staff'); zhe.src = `${P}npc_bartender_chibi.png`; w.append(zhe); pos(zhe, 1215, 330, 300);
@@ -416,7 +510,7 @@ function walk(dt) {
   const j = g.cur;
   if (j.phase === 'door' || j.phase === 'go') {
     const [tx, ty] = jobSpot(j), dx = tx - w.x, dy = ty - w.y, d = Math.hypot(dx, dy);
-    const step = SPEED * dt;
+    const step = g.speed * dt;   // 软底皮鞋 upgrade
     w.moving = d > 2;
     if (Math.abs(dx) > 4) w.face = dx > 0 ? 1 : -1;
     w.up = dy < -Math.abs(dx) * 0.6;
@@ -452,7 +546,7 @@ function arrive(j) {
   }
   if (j.type === 'pick') {
     if (j.it.s !== 'ready') { g.cur = null; return; }
-    if (g.hands.length >= 2) { toast(T('两只手都拿满了，先去送餐', 'Both hands are full — serve first')); g.cur = null; return; }
+    if (g.hands.length >= g.handsMax) { toast(T('手上拿满了，先去送餐', 'Your hands are full — serve first')); g.cur = null; return; }
   }
   j.phase = 'do'; j.k = 0; j.dur = DUR[j.type];
 }
@@ -469,7 +563,7 @@ function done(j) {
       q.s = 'food'; q.p = Math.min(100, q.p + 12);
       q.want = q.who.map(() => {
         const kind = Math.random() < 0.6 ? 'dish' : 'drink', f = pick(Object.keys(kind === 'dish' ? DISH : DRINK));
-        const it = { id: ++g.uid, kind, f, table: t, s: 'wait', slot: -1, t: 0, dur: (kind === 'dish' ? DISH : DRINK)[f].t * rnd(0.9, 1.15) };
+        const it = { id: ++g.uid, kind, f, table: t, s: 'wait', slot: -1, t: 0, dur: (kind === 'dish' ? DISH : DRINK)[f].t * rnd(0.9, 1.15) / g.cook };
         g.items.push(it); return it;
       });
       play('pageFlip', { vol: 0.4 });
@@ -489,8 +583,11 @@ function done(j) {
     }
     case 'bill': {
       const sum = q.want.reduce((s, it) => s + itemInfo(it).p, 0), tip = Math.round(sum * (0.1 + 0.4 * Math.max(0, q.p) / 100));
-      g.inc += sum + tip; g.tips += tip; g.served++;
-      floatText(t.x, t.y - 100, `+${sum + tip} 🪙${tip ? ` (${T('小费', 'tip')} ${tip})` : ''}`);
+      // tables that leave happy one after another build a streak: +5 per table after the first, up to +25
+      g.combo++; g.bestCombo = Math.max(g.bestCombo, g.combo);
+      const bonus = Math.min(25, (g.combo - 1) * 5);
+      g.inc += sum + tip + bonus; g.tips += tip; g.bonus += bonus; g.served++;
+      floatText(t.x, t.y - 100, `+${sum + tip + bonus} 🪙${tip ? ` (${T('小费', 'tip')} ${tip})` : ''}${bonus ? ` 🔥+${bonus}` : ''}`);
       play('spinWin', { vol: 0.35 });
       g.items = g.items.filter((it) => it.table !== t);
       t.grp = null; t.s = 'dirty';
@@ -501,7 +598,7 @@ function done(j) {
 }
 function leaveAngry(q, t) {
   const g = st.g;
-  g.angry++;
+  g.angry++; g.combo = 0;
   const x = t ? t.x : (q.el ? parseFloat(q.el.__p) + 50 : 800), y = t ? t.y - 90 : 600;
   floatText(x, y, T('哼，不等了！', "That's it, we're leaving!"), true);
   // show the angry faces for a moment
@@ -538,9 +635,9 @@ function draw() {
   const now = performance.now() / 1000;
   // HUD
   const left = Math.max(0, g.D.shift - g.t);
-  setH(root.querySelector('[data-hud=time]'), g.t < g.D.shift ? `⏱ <b>${fmt(left)}</b>` : `⏱ <b>${T('打烊中', 'Closing')}</b>`);
-  setH(root.querySelector('[data-hud=inc]'), `${T('营业额', 'Takings')} <b>${g.inc}</b>`);
-  setH(root.querySelector('[data-hud=cnt]'), `😊 <b>${g.served}</b> · 😠 <b>${g.angry}</b>`);
+  setH(root.querySelector('[data-hud=time]'), g.t < g.D.shift ? `🌙 ${g.night} · ⏱ <b>${fmt(left)}</b>` : `⏱ <b>${T('打烊中', 'Closing')}</b>`);
+  setH(root.querySelector('[data-hud=inc]'), `${T('营业额', 'Takings')} <b>${g.inc}</b>/${g.N.goal}`);
+  setH(root.querySelector('[data-hud=cnt]'), `😊 <b>${g.served}</b> · 😠 <b>${g.angry}</b>${g.combo >= 2 ? ` · 🔥×${g.combo}` : ''}`);
   // queue
   g.queue.forEach((q, i) => {
     if (!q.el) return;
@@ -624,30 +721,41 @@ function pauseMenu() {
 function finish() {
   const g = st.g; if (g.over) return;
   g.over = true;
-  const stars = g.inc >= 520 ? 3 : g.inc >= 340 ? 2 : g.inc >= 160 ? 1 : 0;
+  const k = g.night, goal = g.N.goal, pass = g.inc >= goal, last = k >= NIGHTS.length;
+  const stars = g.inc >= goal * 1.6 ? 3 : g.inc >= goal * 1.3 ? 2 : pass ? 1 : 0;
   const coins = Math.round(g.inc / 8);
   st.coins += coins; lsSet(COIN_KEY, st.coins);
   const cEl = root.querySelector('[data-coins]'); if (cEl) cEl.textContent = st.coins;
-  const best = lsGet(BEST_KEY, {}), rec = !best[st.diff] || g.inc > best[st.diff].inc;
-  if (rec) { best[st.diff] = { inc: g.inc, stars }; lsSet(BEST_KEY, best); }
-  play(stars === 3 ? 'spinWin' : stars ? 'bell' : 'wrong', { vol: 0.5 });
-  const say = stars === 3 ? T('今晚的服务没得挑！客人都说下次还来。', 'Flawless service tonight — everyone wants to come back!')
+  const nb = lsGet(NBEST_KEY, {}), rec = g.inc > (nb[k] || 0);
+  if (rec) { nb[k] = g.inc; lsSet(NBEST_KEY, nb); }
+  const unlocked = pass && !last && nightOpen() <= k;
+  if (unlocked) lsSet(NIGHT_KEY, k + 1);
+  play(pass ? 'spinWin' : 'wrong', { vol: 0.5 });
+  const say = pass && last ? T('七晚都撑下来了！穹顶餐厅的领班位置给你留着。', 'All seven nights! The head-waiter post is yours.')
+    : stars === 3 ? T('今晚的服务没得挑！客人都说下次还来。', 'Flawless service tonight — everyone wants to come back!')
     : stars === 2 ? T('忙而不乱，干得漂亮。', 'Busy but smooth. Nicely done.')
-    : stars === 1 ? T('算是撑过来了，下次手脚再快一点。', 'You made it through. A bit quicker next time.')
-    : T('别灰心，先试试「悠闲」。', "Don't worry — try Relaxed first.");
+    : pass ? T('目标达成！下次手脚再快一点。', 'Goal made! A bit quicker next time.')
+    : g.angry ? T('差一点。可以连续点好几个目标让服务生排着做，也看看升级商店。', 'Close. Queue up several jobs in a row — and try the upgrade shop.')
+    : T('客人都满意，就是营业额还不够。连续几桌满意有连单奖励。', 'Happy guests, just not enough takings. Happy tables in a row earn a streak bonus.');
   const pop = el('div', 'wt-pop'); pop.dataset.esc = '1';
-  pop.innerHTML = `<div class="wt-card"><img src="${A}${stars ? 'w_coin' : 'w_bow'}.png" style="height:120px">
-    <h3>${T('打烊啦', 'Closing time')}</h3><div class="stars">${[0, 1, 2].map((k) => `<span class="${k < stars ? '' : 'off'}">⭐</span>`).join('')}</div>
-    <p style="font-size:20px">${T('营业额', 'Takings')} <b style="color:#ffe08a">${g.inc}</b> ${rec ? `<span style="color:#9fe0a5;font-size:14px">${T('新纪录！', 'New best!')}</span>` : ''}</p>
-    <p>${T('其中小费', 'Tips')} ${g.tips} · 😊 ${T('满意离开', 'happy')} ${g.served} · 😠 ${T('生气离开', 'angry')} ${g.angry}</p>
-    <p>${T('获得', 'Earned')} <b style="color:#ffe08a">🪙 ${coins}</b></p>
+  pop.innerHTML = `<div class="wt-card"><img src="${A}${pass ? 'w_coin' : 'w_bow'}.png" style="height:110px">
+    <h3>🌙 ${T(`第 ${k} 晚 · ${g.N.n} 打烊`, `Night ${k} · ${g.N.n} — Closed`)}</h3><div class="stars">${[0, 1, 2].map((n) => `<span class="${n < stars ? '' : 'off'}">⭐</span>`).join('')}</div>
+    <p class="wt-goal ${pass ? 'ok' : 'no'}">${pass ? T('🏅 达成目标', '🏅 Goal made') : T('✗ 没达到目标', '✗ Goal missed')}：${T('营业额', 'Takings')} ${g.inc} / ${goal}
+      ${unlocked ? `<br><b>${T(`解锁第 ${k + 1} 晚「${NIGHTS[k].n}」！`, `Night ${k + 1} “${NIGHTS[k].n}” unlocked!`)}</b>` : ''}</p>
+    <p>${T('其中小费', 'Tips')} ${g.tips} · ${T('连单奖励', 'Streak bonus')} ${g.bonus} · ${T('最高连单', 'Best streak')} ${g.bestCombo}${rec ? ` · <span style="color:#9fe0a5">${T('新纪录！', 'New best!')}</span>` : ''}</p>
+    <p>😊 ${T('满意离开', 'happy')} ${g.served} · 😠 ${T('生气离开', 'angry')} ${g.angry} · ${T('获得', 'Earned')} <b style="color:#ffe08a">🪙 ${coins}</b></p>
     <p><b style="color:#e3b552">${T('马可', 'Marco')}：</b>${say}</p>
-    <div style="display:flex;gap:10px;justify-content:center;margin-top:12px"><button class="wt-btn gold" data-a="again">${T('再来一班', 'Another shift')}</button><button class="wt-btn" data-a="menu">${T('返回', 'Back')}</button></div></div>`;
+    <div style="display:flex;gap:10px;justify-content:center;margin-top:12px;flex-wrap:wrap">
+      ${pass && !last ? `<button class="wt-btn gold" data-a="next">${T('下一晚 →', 'Next night →')}</button>` : ''}
+      <button class="wt-btn ${pass && !last ? '' : 'gold'}" data-a="again">${T('再来这一晚', 'Replay this night')}</button>
+      <button class="wt-btn" data-a="shop">🛒 ${T('升级商店', 'Shop')}</button>
+      <button class="wt-btn" data-a="nights">${T('选别的晚上', 'Pick a night')}</button></div></div>`;
   root.append(pop);
-  pop.querySelector('[data-a=again]').onclick = () => { pop.remove(); startShift(); };
-  pop.querySelector('[data-a=menu]').onclick = () => { pop.remove(); menu(); };
-  pop.addEventListener('click', (e) => { if (e.target === pop) { pop.remove(); menu(); } });
+  pop.querySelector('[data-a=next]')?.addEventListener('click', () => { pop.remove(); startShift(k + 1); });
+  pop.querySelector('[data-a=again]').onclick = () => { pop.remove(); startShift(k); };
+  pop.querySelector('[data-a=shop]').onclick = () => { play('pageFlip', { vol: 0.5 }); shop(); };
+  pop.querySelector('[data-a=nights]').onclick = () => { pop.remove(); nights(); };
 }
 
 // for testing in the console
-export const _waiter = { get st() { return st; }, TABLES, KSLOT, BSLOT, QUEUE, SPOT, newGroup, tick };
+export const _waiter = { get st() { return st; }, TABLES, KSLOT, BSLOT, QUEUE, SPOT, NIGHTS, UPG, newGroup, tick, startShift, finish, nights, shop };
