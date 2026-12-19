@@ -95,17 +95,34 @@ export function initMusic(getCtx) {
   addEventListener('pointerdown', unlock, true);
   addEventListener('keydown', unlock, true);
 
-  // ---- the little volume control next to the deck-map button ----
+  // ---- 音量：右上角 🔊 按钮 + 点开的三条音量面板 ----
   const css = document.createElement('style');
   css.textContent = `
-#music-ctl{position:fixed;right:14px;bottom:14px;z-index:80;display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:999px;background:rgba(20,14,34,.78);border:1px solid rgba(227,181,82,.7);font:13px "Microsoft YaHei",system-ui,sans-serif;color:#f6ecd8}
-#music-ctl button{all:unset;cursor:pointer;font-size:16px;line-height:1}
-#music-ctl input{width:90px;accent-color:#e3b552;cursor:pointer}
-#music-ctl span{opacity:.8}`;
+#vol-btn{position:fixed;top:14px;right:14px;z-index:79;width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:rgba(20,14,34,.82);border:1px solid rgba(227,181,82,.8);color:#ffe2a0;font-size:19px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);padding:0}
+#vol-btn.on{background:#e3b552;color:#2a1a00}
+#music-ctl{position:fixed;top:62px;right:14px;z-index:79;display:grid;grid-template-columns:auto auto 1fr;align-items:center;gap:12px 10px;padding:12px 16px;border-radius:14px;
+  background:rgba(20,14,34,.92);border:1px solid rgba(227,181,82,.7);font:14px "Microsoft YaHei",system-ui,sans-serif;color:#f6ecd8;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+#music-ctl:not(.open):not(.in-mg){display:none}
+#music-ctl button{all:unset;cursor:pointer;font-size:18px;line-height:1}
+#music-ctl input{width:130px;accent-color:#e3b552;cursor:pointer}
+#music-ctl span{opacity:.85}
+#status{right:70px !important}
+#roomhud .go{right:70px !important}
+.st-title.cover .st-lang{right:66px !important}`;
   document.head.append(css);
   const ctl = document.createElement('div'); ctl.id = 'music-ctl';
   ctl.innerHTML = `<button title="${T('静音 / 取消静音', 'Mute / unmute')}"></button><span>${T('音乐', 'Music')}</span><input type="range" min="0" max="100" step="1">`;
   document.body.append(ctl);
+  // 右上角一个 🔊 按钮，点开才出现三条音量（音乐 / 音效 / 人声）
+  const vb = document.createElement('button'); vb.id = 'vol-btn'; vb.type = 'button';
+  vb.title = T('音量', 'Volume'); vb.textContent = '🔊';
+  document.body.append(vb);
+  const setOpen = (v) => { ctl.classList.toggle('open', v); vb.classList.toggle('on', v); };
+  vb.addEventListener('click', (e) => { e.stopPropagation(); setOpen(!ctl.classList.contains('open')); });
+  ['pointerdown', 'keydown'].forEach((ev) => vb.addEventListener(ev, (e) => e.stopPropagation()));
+  addEventListener('pointerdown', (e) => { if (ctl.classList.contains('open') && !e.target.closest?.('#music-ctl, #vol-btn')) setOpen(false); }, true);
+  addEventListener('keydown', (e) => { if (e.code === 'Escape' && ctl.classList.contains('open')) { setOpen(false); e.stopImmediatePropagation(); } }, true);
   const btn = ctl.querySelector('button'), slider = ctl.querySelector('input');
   const draw = () => { btn.textContent = muted || volume === 0 ? '🔇' : '🎵'; slider.value = String(Math.round(volume * 100)); };
   btn.onclick = (e) => { e.stopPropagation(); muted = !muted; store(); draw(); };

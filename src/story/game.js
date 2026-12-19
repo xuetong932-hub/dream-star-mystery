@@ -2066,6 +2066,8 @@ body:has(.st-insp) #act-btn,body:has(.st-insp) #npc-bubble,body:has(.st-insp) #s
 .st-title.cover .st-b{min-width:0;padding:12px 30px;font-size:16px;letter-spacing:.08em;border-radius:4px;background:linear-gradient(180deg,rgba(28,20,40,.88),rgba(12,9,20,.92));color:#ffe2a0;border:1.5px solid #c9a24e;box-shadow:inset 0 0 0 3px rgba(12,9,20,.9),inset 0 0 0 4px rgba(227,181,82,.45),0 6px 18px rgba(0,0,0,.5);text-shadow:0 1px 4px #000;transition:transform .15s,box-shadow .15s}
 .st-title.cover .st-b:hover{transform:translateY(-2px);box-shadow:inset 0 0 0 3px rgba(12,9,20,.9),inset 0 0 0 4px rgba(255,211,106,.8),0 0 22px rgba(227,181,82,.45)}
 .st-title.cover .st-b.go{background:linear-gradient(180deg,#f3d58a,#c9973e);color:#2a1a08;text-shadow:none;border-color:#ffe2a0}
+@media (min-aspect-ratio:16/9){.st-title.cover{background-position:center top}}
+@media (max-height:520px){.st-title.cover{padding-bottom:calc(44px + 2vh);gap:6px}.st-title.cover::before{height:46vh}.st-title.cover .sub{font-size:14px;margin:0 0 2px}.cv-btns{gap:8px 10px}.st-title.cover .st-b{padding:8px 18px;font-size:14px}.st-title.cover .st-lang{top:8px;right:10px}}
 .st-obs{margin-top:4px;font-size:13px;color:#e8c98a}
 .st-ov.rv .st-card{width:min(640px,92vw)}
 .st-roll.still .col{padding-top:14vh}
@@ -2578,8 +2580,8 @@ const freeSteps = () => [
     text: T('← → 调船速，空格暂停，X 抛锚，C 切换视角，滚轮拉近拉远。', '← → for speed, Space to pause, X to drop anchor, C to change the camera, wheel to zoom.') },
   { icon: '👆', title: T('登上游轮', 'Go aboard'),
     text: T('点一下游轮看它的详细介绍，再点「走进船舱」就能上船逛。', 'Click the ship to read about it, then press “Step inside” to go aboard.') },
-  { at: '#music-ctl', icon: '🔊', title: T('音量', 'Volume'), last: T('出发！', 'Off we go!'),
-    text: T('音乐、音效、人声分开调，点小喇叭静音。', 'Music, sound effects and voices each have their own slider; click a speaker to mute.') },
+  { at: '#vol-btn', icon: '🔊', title: T('音量', 'Volume'), last: T('出发！', 'Off we go!'),
+    text: T('点右上角的 🔊，音乐、音效、人声分开调，点小喇叭静音。', 'Tap 🔊 at the top right: music, sound effects and voices each have their own slider; click a speaker to mute.') },
 ];
 const roomSteps = () => [
   { at: '#room-name', icon: '📍', title: T('你在这里', 'You are here'), text: T('当前所在的舱室。', 'The room you are in.') },
