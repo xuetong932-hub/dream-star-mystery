@@ -1,7 +1,8 @@
 // 星光酒廊 · 调酒小游戏 (free-explore mode only; opened at Zhe's bar).
 // Two modes: 自由调制 (make something pretty, save it to an album) and
 // 接单营业 (guests order named drinks; scored on ratio, method, glass, ice,
-// garnish and time). Glasses and liquids are drawn in SVG; bottles and
+// garnish and time; played night by night with an upgrade shop and combo
+// bonus, like the galley). Glasses and liquids are drawn in SVG; bottles and
 // garnishes are the cut sprites in assets/minigame/.
 import { T, EN } from '../i18n.js';
 import { play, playLoop } from '../sfx.js';
@@ -362,6 +363,27 @@ const CSS = `
 #mg-bar .mode2 button:hover{background:rgba(227,181,82,.15)}
 #mg-bar .mode2 b{display:block;font-size:18px;color:#e3b552;margin-bottom:4px}
 #mg-bar .mode2 span{font-size:13px;line-height:1.5;color:#d9c9a5}
+#mg-bar .mg-nights{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0 6px}
+#mg-bar .mg-nights button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;border-radius:12px;border:1.5px solid rgba(227,181,82,.6);background:rgba(255,255,255,.05);color:#f5e6c4;cursor:pointer;transition:background .12s,transform .12s}
+#mg-bar .mg-nights button:hover:not(:disabled){background:rgba(227,181,82,.15);transform:translateY(-2px)}
+#mg-bar .mg-nights button.ok{background:rgba(227,181,82,.18);border-color:#e3b552}
+#mg-bar .mg-nights button:disabled{opacity:.45;cursor:default;filter:grayscale(.6)}
+#mg-bar .mg-nights b{font-size:15px;color:#e3b552}
+#mg-bar .mg-nights i{font-style:normal;font-size:13px}
+#mg-bar .mg-nights small{font-size:11.5px;color:#bfae8a}
+#mg-bar .mg-utag{display:inline-block;background:rgba(227,181,82,.15);border:1px solid rgba(227,181,82,.4);border-radius:4px;padding:0 6px;margin:2px 4px 0 0;font-size:12.5px}
+#mg-bar .mg-shoplist{display:flex;flex-direction:column;gap:8px;margin-top:10px;text-align:left}
+#mg-bar .mg-upg{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.05);border:1px solid rgba(227,181,82,.4);border-radius:12px;padding:8px 12px}
+#mg-bar .mg-upg>div{flex:1;min-width:0}
+#mg-bar .mg-upg .ic{font-size:28px}
+#mg-bar .mg-upg small{color:#e3b552;font-weight:bold}
+#mg-bar .mg-upg .d{font-size:12.5px;color:#d9c9a5;margin-top:2px}
+#mg-bar .mg-upg .max{font-size:13px;color:#9fe0a5;font-weight:bold}
+#mg-bar .goal-ok{color:#9fe0a5;font-weight:bold}
+#mg-bar .combo{color:#ffb35c;font-weight:bold;font-style:normal}
+#mg-bar .mg-goal{font-size:16px;border-radius:10px;padding:8px 12px;margin:8px auto;max-width:420px}
+#mg-bar .mg-goal.ok{background:rgba(120,200,130,.15);color:#9fe0a5}
+#mg-bar .mg-goal.no{background:rgba(220,110,80,.15);color:#f2a58a}
 #mg-bar .tog{display:inline-flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;margin-top:6px}
 #mg-bar .tog input{width:16px;height:16px;accent-color:#e3b552}
 #mg-bar .book{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;text-align:left;margin-top:10px}
@@ -474,7 +496,7 @@ function menu() {
       </div>
       <div class="mode2">
         <button data-m="free"><b>🎨 ${T('自由调制', 'Free Mixing')}</b><span>${T('不限时、不限材料，调一杯最好看的酒，收进作品集。', 'No timer, any ingredients. Make the prettiest drink and keep it in your album.')}</span></button>
-        <button data-m="order"><b>🧾 ${T('接单营业', 'Take Orders')}</b><span>${T('吧台前最多同时坐 3 位客人，照着他们想要的成品调酒，点客人上酒。一轮 8 位。', 'Up to 3 guests at the bar at once. Mix the drink they picture, then tap them to serve. 8 a shift.')}</span></button>
+        <button data-m="order"><b>🧾 ${T('接单营业', 'Take Orders')}</b><span>${T('照着客人想要的成品调酒，点客人上酒。一晚比一晚忙，赚够目标解锁下一晚，金币可以买升级。', 'Mix the drink each guest pictures, then tap them to serve. Every night is busier; hit the goal to unlock the next and spend coins on upgrades.')}</span></button>
       </div>
       <label class="tog"><input type="checkbox" data-na ${st.na ? 'checked' : ''}> ${T('无酒精模式（客人只点无酒精饮品）', 'Alcohol-free (guests only order mocktails)')}</label>
       <p style="font-size:12.5px;color:#bfae8a;margin-top:10px">${T('最佳营业纪录', 'Best shift')}：🪙 ${lsGet(BEST_KEY, 0)} · ${T('作品集', 'Album')} ${lsGet(ALBUM_KEY, []).length}</p>
@@ -482,7 +504,7 @@ function menu() {
   wireTop();
   root.querySelector('[data-na]').onchange = (e) => { st.na = e.target.checked; lsSet(NA_KEY, st.na); };
   root.querySelector('[data-m=free]').onclick = () => { play('click', { vol: 0.45 }); startFree(); };
-  root.querySelector('[data-m=order]').onclick = () => { play('click', { vol: 0.45 }); startShift(); };
+  root.querySelector('[data-m=order]').onclick = () => { play('click', { vol: 0.45 }); nights(); };
   const mp = root.querySelector('.mg-pop'); mp.addEventListener('click', (e) => { if (e.target === mp) closeBar(); });   // tap outside the card to leave
 }
 
@@ -587,7 +609,7 @@ function startPour(id, cardEl) {
   let last = performance.now();
   st.pour = { id, cardEl, t: setInterval(() => {
     const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
-    const ok = addLiquid(st.d, id, (st.mode === 'order' ? ORDER_RATE : RATE) * dt);
+    const ok = addLiquid(st.d, id, (st.mode === 'order' ? ORDER_RATE * speed() : RATE) * dt);   // 快速酒嘴 upgrade
     draw(ING[id].c);
     if (!ok) { stopPour(); toast(T('满了！洒出来一点', 'Full! A little spilled')); play('drop', { vol: 0.4 }); }
   }, 40) };
@@ -611,7 +633,7 @@ function shake() {
     st.d.items.forEach((it) => { it.mixed = true; });
     st.d.shook = 1; st.shaking = false;
     BS.fx('strain'); draw();
-  }, 1600);
+  }, Math.round(1600 / speed()));
 }
 
 // ---------- free mode ----------
@@ -693,7 +715,31 @@ function album() {
 // ---------- order mode ----------
 // Up to three guests at the counter, each with a picture of the finished drink
 // and their own countdown. Run out and they storm off.
-const SHIFT = 8, SEATS = 3, PATIENCE = 100;
+// The order mode runs night by night like the galley's: seven nights, each
+// busier (more guests and seats, less patience, harder recipes); hit the
+// takings goal to unlock the next. Upgrades come from the shared wallet.
+const PATIENCE = 100;
+const NIGHT_KEY = 'dreamship.bar.night.v1', NBEST_KEY = 'dreamship.bar.nightbest.v1', UPG_KEY = 'dreamship.bar.upgrades.v1';
+// tier of each recipe: 0 = built in the glass, few parts; 1 = more parts / shaken; 2 = the fussy ones
+const TIER = { gt: 0, sunset: 0, virgin: 0, berry: 0, sunrise: 0, mojito: 0, lagoon: 1, sour: 1, cosmo: 2, marg: 2, starlight: 2 };
+const NIGHTS = [
+  { n: T('启航之夜', 'Sailing Night'),    guests: 5,  seats: 2, pat: 1.3,  gap: [9, 14], tier: 0, goal: 55 },
+  { n: T('海风之夜', 'Sea Breeze Night'), guests: 6,  seats: 2, pat: 1.18, gap: [8, 13], tier: 1, goal: 80 },
+  { n: T('爵士之夜', 'Jazz Night'),       guests: 7,  seats: 3, pat: 1.08, gap: [7, 12], tier: 1, goal: 105 },
+  { n: T('满月之夜', 'Full Moon Night'),  guests: 8,  seats: 3, pat: 1.0,  gap: [6, 11], tier: 2, goal: 135 },
+  { n: T('化装舞会', 'Masquerade'),       guests: 9,  seats: 3, pat: 0.92, gap: [5, 10], tier: 2, goal: 165 },
+  { n: T('船长晚宴', "Captain's Gala"),   guests: 10, seats: 3, pat: 0.85, gap: [4.5, 9], tier: 2, goal: 195 },
+  { n: T('告别之夜', 'Farewell Night'),   guests: 12, seats: 3, pat: 0.78, gap: [4, 8],  tier: 2, goal: 240 },
+];
+const UPG = {
+  snack: { n: T('吧台小食', 'Bar Snacks'),          ic: '🥜', cost: [40, 80, 140], d: (l) => T(`客人耐心 +${12 * l}%`, `Guest patience +${12 * l}%`) },
+  jazz:  { n: T('驻场爵士乐', 'House Jazz Trio'),    ic: '🎷', cost: [50, 100, 160], d: (l) => T(`小费 +${10 * l}%`, `Tips +${10 * l}%`) },
+  spout: { n: T('快速酒嘴', 'Speed Pourers'),       ic: '🍾', cost: [60, 120],      d: (l) => T(`倒酒、摇酒快 ${15 * l}%`, `Pour and shake ${15 * l}% faster`) },
+  taste: { n: T('免费试饮杯', 'Free Tasting Glass'), ic: '🥂', cost: [90, 160],      d: (l) => T(`每晚 ${l} 次：快走的客人多等 15 秒`, `${l}× a night: a guest about to leave waits 15 s more`) },
+};
+const upg = () => ({ snack: 0, jazz: 0, spout: 0, taste: 0, ...lsGet(UPG_KEY, {}) });
+const nightOpen = () => Math.max(1, Math.min(NIGHTS.length, lsGet(NIGHT_KEY, 1)));
+const speed = () => (st?.mode === 'order' ? 1 + 0.15 * upg().spout : 1);
 const ANGRY = new Set(['npc_wine', 'npc_elder', 'npc_saree', 'npc_mariachi', 'npc_piper', 'npc_business', 'npc_bartender']);
 const idealDrink = (r) => ({ ...fresh(), glass: r.glass, ice: r.ice, garn: r.garn.slice(), salt: r.salt || 0, shook: r.shake,
   items: Object.entries(r.parts).map(([id, v]) => ({ id, ml: v * ML, mixed: !!r.shake })) });
@@ -705,26 +751,85 @@ function reqIcons(r) {
     + (r.salt ? '<span class="ri" style="font-size:15px">🧂</span>' : '');
 }
 function pickRecipe(g) {
-  const okList = st.na ? RECIPES.filter((r) => r.na) : RECIPES;
+  const tier = st.shift?.N.tier ?? 2;
+  const all = st.na ? RECIPES.filter((r) => r.na) : RECIPES;
+  const easy = all.filter((r) => (TIER[r.id] ?? 0) <= tier), okList = easy.length ? easy : all;
   const liked = g.likes.map((id) => R[id]).filter((r) => okList.includes(r));
   const from = Math.random() < 0.75 && liked.length ? liked : okList;
   return from[Math.floor(Math.random() * from.length)] || okList[0];
 }
-function startShift() {
+// pick a night: the unlocked ones can be (re)played, the rest show a lock
+function nights() {
   clearTimers(); stopPour();
+  st.mode = null; st.shift = null; st.d = fresh();
+  const open = nightOpen(), best = lsGet(NBEST_KEY, {}), u = upg();
+  root.innerHTML = topbar(T('接单营业 · 选一晚', 'Take Orders · Pick a Night')) + `
+    <div class="mg-pop" style="background:rgba(3,10,14,.35)"><div class="mg-card">
+      <h3>🌙 ${T('七晚航程', 'A Seven-Night Voyage')}</h3>
+      <p style="font-size:13.5px;color:#d9c9a5">${T('一晚比一晚忙：客人更多、更急，点的酒也更讲究。赚够当晚目标，就解锁下一晚。', 'Each night is busier: more guests, less patience, fussier drinks. Earn the night’s goal to unlock the next.')}</p>
+      <div class="mg-nights">${NIGHTS.map((N, i) => {
+        const k = i + 1, lock = k > open, b = best[k] || 0, ok = b >= N.goal;
+        return `<button data-night="${k}" ${lock ? 'disabled' : ''} class="${ok ? 'ok' : ''}">
+          <b>${lock ? '🔒' : ok ? '🏅' : '🌙'} ${T(`第 ${k} 晚`, `Night ${k}`)}</b><i>${N.n}</i>
+          <small>${T(`客人 ${N.guests} · 目标`, `${N.guests} guests · goal`)} 🪙${N.goal}</small>
+          <small>${lock ? T('未解锁', 'Locked') : T('最佳', 'Best') + ' 🪙' + b}</small></button>`;
+      }).join('')}</div>
+      <p style="font-size:13px;margin:6px 0 0">${T('已有升级', 'Upgrades')}：${Object.entries(UPG).map(([k, U]) => `<span class="mg-utag" title="${U.n}">${U.ic} ${u[k]}/${U.cost.length}</span>`).join('')}</p>
+      <div style="margin-top:12px;display:flex;gap:10px;justify-content:center">
+        <button class="mg-btn gold" data-a="shop">🛒 ${T('升级商店', 'Upgrade Shop')}</button>
+        <button class="mg-btn" data-a="back">${T('返回', 'Back')}</button></div>
+    </div></div>`;
+  wireTop();
+  root.querySelectorAll('[data-night]').forEach((b) => b.onclick = () => { play('click', { vol: 0.45 }); startShift(+b.dataset.night); });
+  root.querySelector('[data-a=shop]').onclick = () => { play('pageFlip', { vol: 0.5 }); shop(nights); };
+  root.querySelector('[data-a=back]').onclick = () => { play('click', { vol: 0.45 }); menu(); };
+}
+// the upgrade shop (a popup over whatever screen opened it; back() redraws that screen)
+function shop(back) {
+  root.querySelector('.mg-shop')?.remove();
+  const u = upg(), pop = el('div', 'mg-pop mg-shop'); pop.dataset.esc = '1';
+  pop.innerHTML = `<div class="mg-card"><h3>🛒 ${T('升级商店', 'Upgrade Shop')}</h3>
+    <p style="font-size:13px;color:#d9c9a5">${T('金币和厨房共用。买下的升级只在接单营业里生效。', 'Coins are shared with the galley. Upgrades only work when taking orders.')}</p>
+    <div class="mg-shoplist">${Object.entries(UPG).map(([k, U]) => {
+      const l = u[k], max = l >= U.cost.length, price = U.cost[l];
+      return `<div class="mg-upg"><span class="ic">${U.ic}</span><div><b>${U.n}</b> <small>Lv ${l}/${U.cost.length}</small>
+        <div class="d">${l ? U.d(l) : T('还没有', 'Not owned yet')}${max ? '' : ` → <b>${U.d(l + 1)}</b>`}</div></div>
+        ${max ? `<span class="max">${T('已满级', 'Maxed')}</span>` : `<button class="mg-btn ${st.coins >= price ? 'gold' : ''}" data-buy="${k}" ${st.coins >= price ? '' : 'disabled'}>🪙 ${price}</button>`}</div>`;
+    }).join('')}</div>
+    <button class="mg-btn" data-a="close-shop" style="margin-top:12px">${T('关闭', 'Close')}</button></div>`;
+  root.append(pop);
+  const done = () => { pop.remove(); back?.(); };
+  pop.querySelector('[data-a=close-shop]').onclick = () => { play('click', { vol: 0.45 }); done(); };
+  pop.addEventListener('click', (e) => { if (e.target === pop) done(); });
+  pop.querySelectorAll('[data-buy]').forEach((b) => b.onclick = () => {
+    const k = b.dataset.buy, U = UPG[k], uu = upg(), price = U.cost[uu[k]];
+    st.coins = lsGet(COIN_KEY, 0);
+    if (price == null || st.coins < price) return toast(T('金币不够', 'Not enough coins'));
+    st.coins -= price; lsSet(COIN_KEY, st.coins); uu[k]++; lsSet(UPG_KEY, uu);
+    play('spinWin', { vol: 0.45 });
+    const cn = root.querySelector('[data-coins]'); if (cn) cn.textContent = st.coins;
+    toast(`${U.ic} ${U.n} Lv ${uu[k]}`);
+    shop(back);
+  });
+}
+function startShift(night = 1) {
+  clearTimers(); stopPour();
+  const N = NIGHTS[night - 1];
   st.mode = 'order'; st.d = fresh(); st.lastIng = null;
-  st.shift = { next: 0, seats: Array(SEATS).fill(null), earned: 0, stars: 0, served: 0, angry: 0, log: [], wait: 0.5, recent: [] };
-  bench(`<div class="mg-seats">${Array.from({ length: SEATS }, (_, i) => `<div class="mg-seat empty" data-seat="${i}"></div>`).join('')}</div>
+  st.shift = { night, N, total: N.guests, next: 0, seats: Array(N.seats).fill(null), earned: 0, stars: 0, served: 0, angry: 0, log: [], wait: 0.5, recent: [],
+    combo: 0, bestCombo: 0, saves: upg().taste };
+  bench(`<div class="mg-seats">${Array.from({ length: N.seats }, (_, i) => `<div class="mg-seat empty" data-seat="${i}"></div>`).join('')}</div>
     <div class="mg-stat"><span data-stat></span><button class="mg-btn ghost" data-a="book">${T('配方书', 'Recipes')}</button></div>`);
   root.querySelector('[data-a=book]').onclick = () => { play('pageFlip', { vol: 0.5 }); recipeBook(); };
   root.querySelectorAll('[data-seat]').forEach((n) => n.onclick = () => serveTo(+n.dataset.seat));
-  for (let i = 0; i < SEATS; i++) renderSeat(i);
+  for (let i = 0; i < N.seats; i++) renderSeat(i);
   statLine();
   st.timers.push(setInterval(shiftTick, 250));
 }
 function statLine() {
   const sh = st.shift, e = root?.querySelector('[data-stat]');
-  if (e) e.textContent = `${T('今晚客人', 'Guests')} ${Math.min(sh.next, SHIFT)}/${SHIFT} · ✅ ${sh.served} · 😡 ${sh.angry} · 🪙 ${sh.earned}`;
+  if (e) e.innerHTML = `<b>${T(`第 ${sh.night} 晚`, `Night ${sh.night}`)}</b> · ${T('客人', 'Guests')} ${Math.min(sh.next, sh.total)}/${sh.total} · ✅ ${sh.served} · 😡 ${sh.angry}`
+    + ` · <span class="${sh.earned >= sh.N.goal ? 'goal-ok' : ''}">🪙 ${sh.earned}/${sh.N.goal}</span>${sh.combo >= 2 ? ` · <span class="combo">🔥×${sh.combo}</span>` : ''}${sh.saves ? ` · 🥂×${sh.saves}` : ''}`;
 }
 const mood = (c) => (c.angry ? '😡' : c.gone ? (c.happy ? '😍' : '😕') : c.left / c.pat > 0.6 ? '😊' : c.left / c.pat > 0.3 ? '😐' : '😠');
 function renderSeat(i) {
@@ -748,14 +853,20 @@ function shiftTick() {
   sh.seats.forEach((c, i) => {
     if (!c || c.gone) return;
     c.left -= 0.25;
-    if (c.left <= 0) return leave(i, { angry: true, fb: `<div class="st">😡</div><b>${T('等太久了！不喝了！', "Too slow! I'm leaving!")}</b>` });
+    if (c.left <= 0 && sh.saves > 0 && !c.saved) {     // 免费试饮杯: one reprieve per guest
+      sh.saves--; c.saved = true; c.left = 15;
+      BS.fx('serve');
+      toast(T(`🥂 给${c.g.n}递上一小杯试饮，再等 15 秒`, `🥂 A little tasting glass for ${c.g.n} — 15 s more`));
+      statLine(); return;
+    }
+    if (c.left <= 0) { sh.combo = 0; return leave(i, { angry: true, fb: `<div class="st">😡</div><b>${T('等太久了！不喝了！', "Too slow! I'm leaving!")}</b>` }); }
     const n = root.querySelector(`[data-seat="${i}"]`);
     const bar = n?.querySelector('[data-time]'); if (bar) bar.style.width = Math.max(0, c.left / c.pat * 100) + '%';
     const m = n?.querySelector('[data-mood]'); if (m) m.textContent = mood(c);
   });
-  if (sh.next < SHIFT) {
+  if (sh.next < sh.total) {
     const free = sh.seats.findIndex((c) => !c);
-    if (free >= 0) { sh.wait -= 0.25; if (sh.wait <= 0 || sh.seats.every((c) => !c)) { arrive(free); sh.wait = 7 + Math.random() * 9; } }
+    if (free >= 0) { sh.wait -= 0.25; if (sh.wait <= 0 || sh.seats.every((c) => !c)) { arrive(free); const [a, b] = sh.N.gap; sh.wait = a + Math.random() * (b - a); } }
   } else if (sh.seats.every((c) => !c)) endShift();
 }
 function arrive(i) {
@@ -765,7 +876,8 @@ function arrive(i) {
   const g = (pool.length ? pool : GUESTS.filter((x) => !busy.includes(x.k)))[Math.floor(Math.random() * (pool.length || 1))] || GUESTS[0];
   sh.recent = [...sh.recent, g.k].slice(-3);
   const r = pickRecipe(g);
-  sh.seats[i] = { g, r, pat: PATIENCE, left: PATIENCE };
+  const pat = Math.round(PATIENCE * sh.N.pat * (1 + 0.12 * upg().snack));
+  sh.seats[i] = { g, r, pat, left: pat };
   sh.next++;
   renderSeat(i); statLine();
   play('bell', { vol: 0.45, dur: 1.5 });
@@ -792,7 +904,10 @@ function serveTo(i) {
   if (total(st.d) < 20) { toast(T('先调好酒，再点客人上酒', 'Mix a drink first, then tap a guest')); return; }
   const j = judge(st.d, c.r);
   const fast = Math.max(0, c.left / c.pat);
-  const tip = j.stars ? Math.round(c.r.price * (0.4 + 0.2 * j.stars) + (j.stars >= 2 ? fast * 6 : 0)) : 0;
+  // back-to-back drinks of 2+ stars build a combo: +2 coins per step after the first, up to +10
+  sh.combo = j.stars >= 2 ? sh.combo + 1 : 0; sh.bestCombo = Math.max(sh.bestCombo, sh.combo);
+  const bonus = Math.min(10, Math.max(0, sh.combo - 1) * 2);
+  const tip = j.stars ? Math.round((c.r.price * (0.4 + 0.2 * j.stars) + (j.stars >= 2 ? fast * 6 : 0)) * (1 + 0.1 * upg().jazz)) + bonus : 0;
   c.served = true;
   sh.earned += tip; sh.stars += j.stars; if (j.stars) sh.served++;
   sh.log.push({ g: c.g.n, r: c.r.n, stars: j.stars, tip });
@@ -801,28 +916,45 @@ function serveTo(i) {
   play(j.stars === 3 ? 'spinWin' : j.stars ? 'bell' : 'wrong', { vol: 0.5, dur: 1.5 });
   const line = j.stars >= 2 ? c.g.ok : c.g.bad;
   leave(i, { angry: !j.stars, happy: j.stars >= 2,
-    fb: `<div class="st">${'⭐'.repeat(j.stars) || '💢'}</div><b>${line}</b>${j.notes.length ? `<small>${j.notes.slice(0, 2).join(T('；', '; '))}</small>` : ''}${tip ? `<small>🪙 +${tip}</small>` : ''}` });
+    fb: `<div class="st">${'⭐'.repeat(j.stars) || '💢'}</div><b>${line}</b>${j.notes.length ? `<small>${j.notes.slice(0, 2).join(T('；', '; '))}</small>` : ''}${tip ? `<small>🪙 +${tip}${bonus ? ` <em class="combo">🔥+${bonus}</em>` : ''}</small>` : ''}` });
   const g = st.d.glass; st.d = fresh(); st.d.glass = g; st.lastIng = null; draw();
 }
 function endShift() {
   clearTimers();
-  const sh = st.shift, best = lsGet(BEST_KEY, 0), rec = sh.earned > best;
-  if (rec) lsSet(BEST_KEY, sh.earned);
+  const sh = st.shift, best = lsGet(BEST_KEY, 0);
+  if (sh.earned > best) lsSet(BEST_KEY, sh.earned);
+  const k = sh.night, nb = lsGet(NBEST_KEY, {}), rec = sh.earned > (nb[k] || 0);
+  if (rec) { nb[k] = sh.earned; lsSet(NBEST_KEY, nb); }
+  const pass = sh.earned >= sh.N.goal, last = k >= NIGHTS.length;
+  const unlocked = pass && !last && nightOpen() <= k;
+  if (unlocked) lsSet(NIGHT_KEY, k + 1);
   const avg = sh.stars / Math.max(1, sh.log.length);
-  const say = avg >= 2.6 ? T('今晚的酒廊全靠你了，要不要考虑来船上上班？', 'You carried the lounge tonight. Want a job aboard?') : avg >= 1.6 ? T('干得不错！客人们都挺满意的。', 'Good work! The guests were happy.') : T('第一次站吧台都这样，多看看配方书。', 'Everyone starts like this. Study the recipe book.');
-  play('spinWin', { vol: 0.5 });
+  const say = pass && last ? T('七晚都撑下来了！这个吧台以后你随时可以来。', 'All seven nights! This bar is yours whenever you want it.')
+    : pass && avg >= 2.6 ? T('今晚的酒廊全靠你了，要不要考虑来船上上班？', 'You carried the lounge tonight. Want a job aboard?')
+    : pass ? T('干得不错！今晚的目标达成了。', 'Good work! Tonight’s goal is made.')
+    : sh.angry ? T('差一点。先招呼最急的客人，记得看看升级商店。', 'Close. Serve the most impatient guest first — and try the upgrade shop.')
+    : T('第一次站吧台都这样，多看看配方书。连续调好几杯有连击加成。', 'Everyone starts like this. Study the recipe book — good drinks in a row build a combo.');
+  play(pass ? 'spinWin' : 'wrong', { vol: 0.5 });
   root.innerHTML = topbar(T('打烊结算', 'Closing Time')) + `<div class="mg-pop" style="background:rgba(3,10,14,.4)"><div class="mg-card">
-    <h3>🌙 ${T('今晚营业结束', "Tonight's Shift")}</h3>
+    <h3>🌙 ${T(`第 ${k} 晚 · ${sh.N.n} 结束`, `Night ${k} · ${sh.N.n} — Closed`)}</h3>
+    <p class="mg-goal ${pass ? 'ok' : 'no'}">${pass ? T('🏅 达成目标', '🏅 Goal made') : T('✗ 没达到目标', '✗ Goal missed')}：🪙 ${sh.earned} / ${sh.N.goal}
+      ${unlocked ? `<br><b>${T(`解锁第 ${k + 1} 晚「${NIGHTS[k].n}」！`, `Night ${k + 1} “${NIGHTS[k].n}” unlocked!`)}</b>` : ''}</p>
+    <p>${T('上酒', 'Served')} ${sh.served} · ${T('气走', 'Walked out')} ${sh.angry} · ${T('最高连击', 'Best combo')} ${sh.bestCombo}</p>
     <div style="text-align:left;margin:10px auto;max-width:420px">${sh.log.map((l) => `<div style="display:flex;justify-content:space-between;border-bottom:1px dashed rgba(227,181,82,.25);padding:4px 0"><span>${l.g} · ${l.r}</span><span>${'⭐'.repeat(l.stars) || '—'} &nbsp;🪙${l.tip}</span></div>`).join('')}</div>
     <p style="font-size:18px">${T('本轮收入', 'Earned')}：<b style="color:#e3b552">🪙 ${sh.earned}</b> ${rec ? `<span style="color:#9fe0a5">${T('新纪录！', 'New record!')}</span>` : ''}</p>
     <p><b style="color:#e3b552">${T('阿哲', 'Zhe')}：</b>${say}</p>
     <div style="margin-top:14px;display:flex;gap:10px;justify-content:center">
-      <button class="mg-btn gold" data-a="again">${T('再营业一轮', 'Another shift')}</button>
-      <button class="mg-btn" data-a="menu2">${T('返回', 'Back')}</button></div></div></div>`;
+      ${pass && !last ? `<button class="mg-btn gold" data-a="next">${T('下一晚 →', 'Next night →')}</button>` : ''}
+      <button class="mg-btn ${pass && !last ? '' : 'gold'}" data-a="again">${T('再来这一晚', 'Replay this night')}</button>
+      <button class="mg-btn" data-a="shop">🛒 ${T('升级商店', 'Shop')}</button>
+      <button class="mg-btn" data-a="menu2">${T('选别的晚上', 'Pick a night')}</button></div></div></div>`;
+  st.mode = null; st.shift = null;
   wireTop();
-  root.querySelector('[data-a=again]').onclick = () => { play('click', { vol: 0.45 }); startShift(); };
-  root.querySelector('[data-a=menu2]').onclick = () => { play('click', { vol: 0.45 }); menu(); };
+  root.querySelector('[data-a=next]')?.addEventListener('click', () => { play('click', { vol: 0.45 }); startShift(k + 1); });
+  root.querySelector('[data-a=again]').onclick = () => { play('click', { vol: 0.45 }); startShift(k); };
+  root.querySelector('[data-a=shop]').onclick = () => { play('pageFlip', { vol: 0.5 }); shop(); };
+  root.querySelector('[data-a=menu2]').onclick = () => { play('click', { vol: 0.45 }); nights(); };
 }
 
 // for testing in the console
-export const _bar = { ING, RECIPES, GLASS, judge, drinkSVG, get st() { return st; } };
+export const _bar = { ING, RECIPES, GLASS, NIGHTS, UPG, judge, drinkSVG, idealDrink, startShift, nights, shop, get st() { return st; } };
